@@ -12,11 +12,9 @@ jar {
     }
 }
 
+// driverStub source set: src/driverStub/{java,resources} are Gradle defaults, declaring them again duplicates the resources.
 sourceSets {
-    driverStub {
-        java.srcDir 'src/driverStub/java'
-        resources.srcDir 'src/driverStub/resources'
-    }
+    driverStub
 }
 
 tasks.named('test') {
