@@ -7,7 +7,6 @@ import io.kestra.core.runners.RunContextFactory;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Driver;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 

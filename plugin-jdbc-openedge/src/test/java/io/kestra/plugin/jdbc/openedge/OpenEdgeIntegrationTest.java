@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 @KestraTest
 @EnabledIfEnvironmentVariable(named = "OPENEDGE_JDBC_URL", matches = ".+")
 class OpenEdgeIntegrationTest {
-    private static final String QUERY_SQL = "SELECT TOP 1 1 AS answer FROM PUB.\"_File\"";
+    private static final String QUERY_SQL = "SELECT TOP 1 1 AS answer FROM SYSPROGRESS.SYSTABLES";
 
     @Inject
     private RunContextFactory runContextFactory;
@@ -50,8 +50,8 @@ class OpenEdgeIntegrationTest {
             .username(Property.ofValue(System.getenv().getOrDefault("OPENEDGE_JDBC_USERNAME", "")))
             .password(Property.ofValue(System.getenv().getOrDefault("OPENEDGE_JDBC_PASSWORD", "")))
             .sql(Property.ofValue(
-                "SELECT TOP 1 1 AS first_value FROM PUB.\"_File\"; "
-                    + "SELECT TOP 1 2 AS second_value FROM PUB.\"_File\""
+                "SELECT TOP 1 1 AS first_value FROM SYSPROGRESS.SYSTABLES; "
+                    + "SELECT TOP 1 2 AS second_value FROM SYSPROGRESS.SYSTABLES"
             ))
             .fetchType(Property.ofValue(FetchType.FETCH))
             .build();
