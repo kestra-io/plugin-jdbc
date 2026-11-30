@@ -1,5 +1,7 @@
 # How to use the Progress OpenEdge plugin
 
+Run SQL queries and poll tables on Progress OpenEdge through the DataDirect JDBC driver. See the [Progress OpenEdge SQL documentation](https://docs.progress.com/bundle/openedge-sql-development/page/Introduction.html).
+
 ## Authentication
 
 The plugin connects to Progress OpenEdge through the proprietary DataDirect JDBC driver.
