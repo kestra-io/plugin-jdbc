@@ -1,0 +1,34 @@
+project.description = 'Query Progress OpenEdge databases using the Kestra JDBC plugin.'
+
+jar {
+    manifest {
+        attributes(
+            "X-Kestra-Name": project.name,
+            "X-Kestra-Title": "OpenEdge",
+            "X-Kestra-Group": project.group + ".jdbc.openedge",
+            "X-Kestra-Description": project.description,
+            "X-Kestra-Version": project.version
+        )
+    }
+}
+
+// driverStub source set: src/driverStub/{java,resources} are Gradle defaults, declaring them again duplicates the resources.
+sourceSets {
+    driverStub
+}
+
+tasks.named('test') {
+    dependsOn tasks.named('driverStubClasses')
+    systemProperty 'openedge.testDriverStubClasspath', sourceSets.driverStub.output.asPath
+}
+
+dependencies {
+    def openEdgeDriverClasspath = System.getenv('OPENEDGE_JDBC_DRIVER_CLASSPATH')
+    if (openEdgeDriverClasspath) {
+        testRuntimeOnly files(openEdgeDriverClasspath.split(java.util.regex.Pattern.quote(File.pathSeparator)))
+    }
+    // Vendor binaries are licensee-supplied and must not be redistributed.
+    implementation project(':plugin-jdbc')
+    testImplementation project(path: ':plugin-jdbc', configuration: 'testOutput')
+    testRuntimeOnly project(path: ':plugin-jdbc', configuration: 'shadow')
+}
