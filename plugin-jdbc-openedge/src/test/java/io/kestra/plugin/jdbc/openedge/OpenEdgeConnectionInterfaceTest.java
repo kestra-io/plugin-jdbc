@@ -1,5 +1,6 @@
 package io.kestra.plugin.jdbc.openedge;
 
+import com.ddtek.jdbc.openedge.OpenEdgeDriver;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
@@ -63,7 +64,7 @@ class OpenEdgeConnectionInterfaceTest {
             connection.registerDriver();
 
             assertTrue(DriverManager.drivers()
-                .anyMatch(driver -> OpenEdgeConnectionInterface.DRIVER_CLASS.equals(driver.getClass().getName())));
+                .anyMatch(driver -> driver.getClass() == OpenEdgeDriver.class));
         } finally {
             deregisterOpenEdgeDrivers();
         }
