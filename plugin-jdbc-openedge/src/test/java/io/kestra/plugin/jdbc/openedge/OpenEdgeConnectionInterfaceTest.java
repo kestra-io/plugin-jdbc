@@ -1,14 +1,17 @@
 package io.kestra.plugin.jdbc.openedge;
 
-import com.ddtek.jdbc.openedge.OpenEdgeDriver;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContextFactory;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -55,17 +58,20 @@ class OpenEdgeConnectionInterfaceTest {
     }
 
     @Test
-    void registersDriverThroughJdbcServiceProvider() throws SQLException {
+    void registersDriverThroughJdbcServiceProvider() throws Exception {
         var connection = mock(OpenEdgeConnectionInterface.class, CALLS_REAL_METHODS);
-        deregisterOpenEdgeDrivers();
+        var previous = Thread.currentThread().getContextClassLoader();
 
-        try {
+        try (var classLoader = driverStubClassLoader()) {
+            Thread.currentThread().setContextClassLoader(classLoader);
             connection.registerDriver();
 
-            assertTrue(DriverManager.drivers()
-                .anyMatch(driver -> driver.getClass() == OpenEdgeDriver.class));
+            var driverClass = classLoader.loadClass(OpenEdgeConnectionInterface.DRIVER_CLASS);
+            var isRegistered = (boolean) driverClass.getMethod("isRegistered").invoke(null);
+            assertTrue(isRegistered);
+            driverClass.getMethod("deregister").invoke(null);
         } finally {
-            deregisterOpenEdgeDrivers();
+            Thread.currentThread().setContextClassLoader(previous);
         }
     }
 
@@ -73,7 +79,6 @@ class OpenEdgeConnectionInterfaceTest {
     void reportsMissingVendorDriverClearly() throws SQLException {
         var connection = mock(OpenEdgeConnectionInterface.class, CALLS_REAL_METHODS);
         var previous = Thread.currentThread().getContextClassLoader();
-        deregisterOpenEdgeDrivers();
 
         try {
             Thread.currentThread().setContextClassLoader(ClassLoader.getPlatformClassLoader());
@@ -84,15 +89,23 @@ class OpenEdgeConnectionInterfaceTest {
             assertTrue(exception.getMessage().contains("openedge.jar"));
         } finally {
             Thread.currentThread().setContextClassLoader(previous);
-            deregisterOpenEdgeDrivers();
         }
     }
 
-    private static void deregisterOpenEdgeDrivers() throws SQLException {
-        for (var driver : DriverManager.drivers()
-            .filter(candidate -> OpenEdgeConnectionInterface.DRIVER_CLASS.equals(candidate.getClass().getName()))
-            .toList()) {
-            DriverManager.deregisterDriver(driver);
-        }
+    private static URLClassLoader driverStubClassLoader() throws Exception {
+        var classpath = System.getProperty("openedge.testDriverStubClasspath");
+        var urls = Arrays.stream(classpath.split(java.util.regex.Pattern.quote(System.getProperty("path.separator"))))
+            .map(Path::of)
+            .map(Path::toUri)
+            .map(uri -> {
+                try {
+                    return uri.toURL();
+                } catch (java.net.MalformedURLException e) {
+                    throw new IllegalStateException(e);
+                }
+            })
+            .toArray(URL[]::new);
+
+        return new URLClassLoader(urls, OpenEdgeConnectionInterfaceTest.class.getClassLoader());
     }
 }
