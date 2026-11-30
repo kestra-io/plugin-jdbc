@@ -12,6 +12,18 @@ jar {
     }
 }
 
+sourceSets {
+    driverStub {
+        java.srcDir 'src/driverStub/java'
+        resources.srcDir 'src/driverStub/resources'
+    }
+}
+
+tasks.named('test') {
+    dependsOn tasks.named('driverStubClasses')
+    systemProperty 'openedge.testDriverStubClasspath', sourceSets.driverStub.output.asPath
+}
+
 dependencies {
     // Vendor binaries are licensee-supplied and must not be redistributed.
     implementation project(':plugin-jdbc')
