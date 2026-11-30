@@ -6,11 +6,14 @@ import io.kestra.core.runners.RunContextFactory;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
+import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -96,18 +99,18 @@ class OpenEdgeConnectionInterfaceTest {
 
     private static URLClassLoader driverStubClassLoader() throws Exception {
         var classpath = System.getProperty("openedge.testDriverStubClasspath");
-        var urls = Arrays.stream(classpath.split(java.util.regex.Pattern.quote(System.getProperty("path.separator"))))
+        var urls = Arrays.stream(classpath.split(Pattern.quote(File.pathSeparator)))
             .map(path -> Path.of(path))
             .map(Path::toUri)
             .map(uri -> {
                 try {
                     return uri.toURL();
-                } catch (java.net.MalformedURLException e) {
+                } catch (MalformedURLException e) {
                     throw new IllegalStateException(e);
                 }
             })
             .toArray(URL[]::new);
 
-        return new URLClassLoader(urls, OpenEdgeConnectionInterfaceTest.class.getClassLoader());
+        return new URLClassLoader(urls, ClassLoader.getPlatformClassLoader());
     }
 }
