@@ -25,6 +25,10 @@ tasks.named('test') {
 }
 
 dependencies {
+    def openEdgeDriverClasspath = System.getenv('OPENEDGE_JDBC_DRIVER_CLASSPATH')
+    if (openEdgeDriverClasspath) {
+        testRuntimeOnly files(openEdgeDriverClasspath.split(java.util.regex.Pattern.quote(File.pathSeparator)))
+    }
     // Vendor binaries are licensee-supplied and must not be redistributed.
     implementation project(':plugin-jdbc')
     testImplementation project(path: ':plugin-jdbc', configuration: 'testOutput')
