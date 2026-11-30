@@ -22,9 +22,9 @@ class OpenEdgeCellConverterTest {
 
     @Test
     void convertsTimeToLocalTime() throws Exception {
-        ResultSet resultSet = mock(ResultSet.class);
-        ResultSetMetaData metadata = mock(ResultSetMetaData.class);
-        LocalTime expected = LocalTime.of(14, 25, 36);
+        var resultSet = mock(ResultSet.class);
+        var metadata = mock(ResultSetMetaData.class);
+        var expected = LocalTime.of(14, 25, 36);
 
         when(resultSet.getObject(1)).thenReturn(Time.valueOf(expected));
         when(resultSet.getMetaData()).thenReturn(metadata);
@@ -36,9 +36,9 @@ class OpenEdgeCellConverterTest {
 
     @Test
     void convertsOpenEdgeTimestampToLocalDateTime() throws Exception {
-        ResultSet resultSet = mock(ResultSet.class);
-        ResultSetMetaData metadata = mock(ResultSetMetaData.class);
-        LocalDateTime expected = LocalDateTime.of(2026, 11, 28, 14, 25, 36, 123_000_000);
+        var resultSet = mock(ResultSet.class);
+        var metadata = mock(ResultSetMetaData.class);
+        var expected = LocalDateTime.of(2026, 11, 28, 14, 25, 36, 123_000_000);
 
         when(resultSet.getObject(1)).thenReturn(Timestamp.valueOf(expected));
         when(resultSet.getMetaData()).thenReturn(metadata);
@@ -50,9 +50,9 @@ class OpenEdgeCellConverterTest {
 
     @Test
     void convertsAblDateTimeAliasToLocalDateTime() throws Exception {
-        ResultSet resultSet = mock(ResultSet.class);
-        ResultSetMetaData metadata = mock(ResultSetMetaData.class);
-        LocalDateTime expected = LocalDateTime.of(2026, 11, 28, 14, 25, 36);
+        var resultSet = mock(ResultSet.class);
+        var metadata = mock(ResultSetMetaData.class);
+        var expected = LocalDateTime.of(2026, 11, 28, 14, 25, 36);
 
         when(resultSet.getObject(1)).thenReturn(Timestamp.valueOf(expected));
         when(resultSet.getMetaData()).thenReturn(metadata);
@@ -64,7 +64,7 @@ class OpenEdgeCellConverterTest {
 
     @Test
     void preservesNullValues() throws Exception {
-        ResultSet resultSet = mock(ResultSet.class);
+        var resultSet = mock(ResultSet.class);
         when(resultSet.getObject(1)).thenReturn(null);
 
         assertNull(converter.convertCell(1, resultSet, null));
@@ -72,9 +72,9 @@ class OpenEdgeCellConverterTest {
 
     @Test
     void delegatesDateAndOtherSupportedTypesToSharedConverter() throws Exception {
-        ResultSet resultSet = mock(ResultSet.class);
-        ResultSetMetaData metadata = mock(ResultSetMetaData.class);
-        LocalDate expected = LocalDate.of(2026, 11, 28);
+        var resultSet = mock(ResultSet.class);
+        var metadata = mock(ResultSetMetaData.class);
+        var expected = LocalDate.of(2026, 11, 28);
 
         when(resultSet.getObject(1)).thenReturn(Date.valueOf(expected));
         when(resultSet.getMetaData()).thenReturn(metadata);

@@ -15,12 +15,12 @@ public class OpenEdgeCellConverter extends AbstractCellConverter {
 
     @Override
     public Object convertCell(int columnIndex, ResultSet rs, Connection connection) throws SQLException {
-        Object data = rs.getObject(columnIndex);
+        var data = rs.getObject(columnIndex);
         if (data == null) {
             return null;
         }
 
-        String columnTypeName = rs.getMetaData().getColumnTypeName(columnIndex);
+        var columnTypeName = rs.getMetaData().getColumnTypeName(columnIndex);
         return switch (columnTypeName.toLowerCase(Locale.ROOT)) {
             case "time" -> rs.getTime(columnIndex).toLocalTime();
             // OpenEdge ABL DATETIME is exposed by the SQL/JDBC driver as TIMESTAMP.

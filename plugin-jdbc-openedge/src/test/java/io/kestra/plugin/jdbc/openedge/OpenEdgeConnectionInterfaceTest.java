@@ -23,14 +23,14 @@ class OpenEdgeConnectionInterfaceTest {
 
     @Test
     void exposesDataDirectUrlScheme() {
-        OpenEdgeConnectionInterface connection = mock(OpenEdgeConnectionInterface.class, CALLS_REAL_METHODS);
+        var connection = mock(OpenEdgeConnectionInterface.class, CALLS_REAL_METHODS);
 
         assertEquals("jdbc:datadirect:openedge", connection.getScheme());
     }
 
     @Test
     void acceptsDataDirectUrl() throws Exception {
-        Query query = Query.builder()
+        var query = Query.builder()
             .url(Property.ofValue("jdbc:datadirect:openedge://localhost:20000;databaseName=sports2000"))
             .build();
 
@@ -42,11 +42,11 @@ class OpenEdgeConnectionInterfaceTest {
 
     @Test
     void rejectsOtherJdbcSchemes() {
-        Query query = Query.builder()
+        var query = Query.builder()
             .url(Property.ofValue("jdbc:postgresql://localhost:5432/example"))
             .build();
 
-        IllegalArgumentException exception = assertThrows(
+        var exception = assertThrows(
             IllegalArgumentException.class,
             () -> query.validateUrl(runContextFactory.of())
         );
@@ -56,7 +56,7 @@ class OpenEdgeConnectionInterfaceTest {
 
     @Test
     void registersDriverThroughJdbcServiceProvider() throws SQLException {
-        OpenEdgeConnectionInterface connection = mock(OpenEdgeConnectionInterface.class, CALLS_REAL_METHODS);
+        var connection = mock(OpenEdgeConnectionInterface.class, CALLS_REAL_METHODS);
         deregisterOpenEdgeDrivers();
 
         try {
@@ -71,16 +71,14 @@ class OpenEdgeConnectionInterfaceTest {
 
     @Test
     void reportsMissingVendorDriverClearly() throws SQLException {
-        OpenEdgeConnectionInterface connection = mock(OpenEdgeConnectionInterface.class, CALLS_REAL_METHODS);
-        ClassLoader previous = Thread.currentThread().getContextClassLoader();
+        var connection = mock(OpenEdgeConnectionInterface.class, CALLS_REAL_METHODS);
+        var previous = Thread.currentThread().getContextClassLoader();
         deregisterOpenEdgeDrivers();
 
         try {
-            // The platform classloader cannot see application/plugin jars, including the
-            // proprietary driver that is intentionally absent from this project's test classpath.
             Thread.currentThread().setContextClassLoader(ClassLoader.getPlatformClassLoader());
 
-            SQLException exception = assertThrows(SQLException.class, connection::registerDriver);
+            var exception = assertThrows(SQLException.class, connection::registerDriver);
 
             assertTrue(exception.getMessage().contains("Progress OpenEdge JDBC driver not found"));
             assertTrue(exception.getMessage().contains("openedge.jar"));
@@ -91,7 +89,7 @@ class OpenEdgeConnectionInterfaceTest {
     }
 
     private static void deregisterOpenEdgeDrivers() throws SQLException {
-        for (Driver driver : DriverManager.drivers()
+        for (var driver : DriverManager.drivers()
             .filter(candidate -> OpenEdgeConnectionInterface.DRIVER_CLASS.equals(candidate.getClass().getName()))
             .toList()) {
             DriverManager.deregisterDriver(driver);

@@ -7,14 +7,11 @@ import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.jdbc.AbstractJdbcQuery;
 import io.kestra.plugin.jdbc.AbstractJdbcTrigger;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
-
-import java.nio.file.Path;
 
 @SuperBuilder
 @ToString
@@ -23,7 +20,11 @@ import java.nio.file.Path;
 @NoArgsConstructor
 @Schema(
     title = "Poll Progress OpenEdge and trigger a flow",
-    description = "Periodically executes a SQL query against OpenEdge and triggers a downstream flow execution when rows are returned. The proprietary DataDirect JDBC driver must be supplied separately."
+    description = """
+        Periodically executes a SQL query against OpenEdge and triggers a downstream flow execution when rows are returned.
+        Set afterSQL to mark delivered rows so subsequent polls do not trigger again for the same rows.
+        The proprietary DataDirect JDBC driver must be supplied separately.
+        """
 )
 @Plugin(
     examples = {
@@ -51,15 +52,13 @@ import java.nio.file.Path;
                     username: "{{ secret('OPENEDGE_USERNAME') }}"
                     password: "{{ secret('OPENEDGE_PASSWORD') }}"
                     sql: SELECT * FROM PUB.orders WHERE status = 'NEW'
+                    afterSQL: UPDATE PUB.orders SET status = 'PROCESSED' WHERE status = 'NEW'
                     fetchType: FETCH
                 """
         )
     }
 )
 public class Trigger extends AbstractJdbcTrigger implements OpenEdgeConnectionInterface {
-    @Getter(AccessLevel.NONE)
-    protected transient Path workingDirectory;
-
     @Override
     protected AbstractJdbcQuery.Output runQuery(RunContext runContext) throws Exception {
         var query = Query.builder()

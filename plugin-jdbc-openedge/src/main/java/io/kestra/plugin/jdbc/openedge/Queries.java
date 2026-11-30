@@ -25,7 +25,10 @@ import java.time.ZoneId;
 @NoArgsConstructor
 @Schema(
     title = "Execute multiple SQL statements against Progress OpenEdge",
-    description = "Runs multiple SQL statements against an OpenEdge database through the Progress DataDirect JDBC driver. The proprietary driver must be supplied separately."
+    description = """
+        Runs multiple SQL statements against an OpenEdge database through the Progress DataDirect JDBC driver.
+        The proprietary driver must be supplied separately.
+        """
 )
 @Plugin(
     examples = {

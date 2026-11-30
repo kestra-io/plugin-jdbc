@@ -13,8 +13,7 @@ jar {
 }
 
 dependencies {
-    // The proprietary Progress DataDirect driver is supplied by the OpenEdge licensee.
-    // Do not add or redistribute vendor binaries from this project.
+    // Vendor binaries are licensee-supplied and must not be redistributed.
     implementation project(':plugin-jdbc')
     testImplementation project(path: ':plugin-jdbc', configuration: 'testOutput')
     testRuntimeOnly project(path: ':plugin-jdbc', configuration: 'shadow')

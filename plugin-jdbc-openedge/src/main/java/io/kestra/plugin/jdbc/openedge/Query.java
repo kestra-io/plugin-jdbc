@@ -25,7 +25,10 @@ import java.time.ZoneId;
 @NoArgsConstructor
 @Schema(
     title = "Execute a single SQL query against Progress OpenEdge",
-    description = "Runs one SQL statement against an OpenEdge database through the Progress DataDirect JDBC driver. Supports FETCH, FETCH_ONE and STORE result modes. The proprietary driver must be supplied separately."
+    description = """
+        Runs one SQL statement against an OpenEdge database through the Progress DataDirect JDBC driver.
+        Supports FETCH, FETCH_ONE and STORE result modes. The proprietary driver must be supplied separately.
+        """
 )
 @Plugin(
     examples = {

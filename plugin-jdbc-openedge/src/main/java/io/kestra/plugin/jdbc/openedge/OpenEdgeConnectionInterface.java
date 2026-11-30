@@ -26,26 +26,16 @@ public interface OpenEdgeConnectionInterface extends JdbcConnectionInterface {
 
     @Override
     default void registerDriver() throws SQLException {
-        // The proprietary driver is intentionally not a compile-time dependency.
-        // Discover its JDBC 4 service provider from the plugin classloader instead of
-        // reflectively loading a class or accepting a user-controlled class name/path.
-        boolean alreadyRegistered = DriverManager.drivers()
-            .anyMatch(driver -> DRIVER_CLASS.equals(driver.getClass().getName()));
-
-        if (alreadyRegistered) {
-            return;
-        }
-
-        ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
+        // The licensed driver is discovered from the plugin classloader, not a compile-time dependency.
+        var classLoader = Thread.currentThread().getContextClassLoader();
         if (classLoader == null) {
             classLoader = getClass().getClassLoader();
         }
 
         try {
-            Driver driver = ServiceLoader.load(Driver.class, classLoader)
+            var provider = ServiceLoader.load(Driver.class, classLoader)
                 .stream()
-                .filter(provider -> DRIVER_CLASS.equals(provider.type().getName()))
-                .map(ServiceLoader.Provider::get)
+                .filter(candidate -> DRIVER_CLASS.equals(candidate.type().getName()))
                 .findFirst()
                 .orElseThrow(() -> new SQLException(
                     "Progress OpenEdge JDBC driver not found. Add the licensed DataDirect openedge.jar "
@@ -53,7 +43,11 @@ public interface OpenEdgeConnectionInterface extends JdbcConnectionInterface {
                         + "must expose the standard JDBC service provider."
                 ));
 
-            DriverManager.registerDriver(driver);
+            if (DriverManager.drivers().anyMatch(driver -> driver.getClass() == provider.type())) {
+                return;
+            }
+
+            DriverManager.registerDriver(provider.get());
         } catch (ServiceConfigurationError | LinkageError e) {
             throw new SQLException(
                 "Progress OpenEdge JDBC driver could not be loaded. Verify that the licensed DataDirect "
