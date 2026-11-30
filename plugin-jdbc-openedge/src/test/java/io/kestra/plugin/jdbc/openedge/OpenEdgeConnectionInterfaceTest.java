@@ -63,12 +63,15 @@ class OpenEdgeConnectionInterfaceTest {
 
         try (var classLoader = driverStubClassLoader()) {
             Thread.currentThread().setContextClassLoader(classLoader);
-            connection.registerDriver();
-
             var driverClass = classLoader.loadClass(OpenEdgeConnectionInterface.DRIVER_CLASS);
-            var isRegistered = (boolean) driverClass.getMethod("isRegistered").invoke(null);
-            assertTrue(isRegistered);
-            driverClass.getMethod("deregister").invoke(null);
+            try {
+                connection.registerDriver();
+
+                var isRegistered = (boolean) driverClass.getMethod("isRegistered").invoke(null);
+                assertTrue(isRegistered);
+            } finally {
+                driverClass.getMethod("deregister").invoke(null);
+            }
         } finally {
             Thread.currentThread().setContextClassLoader(previous);
         }
@@ -94,7 +97,7 @@ class OpenEdgeConnectionInterfaceTest {
     private static URLClassLoader driverStubClassLoader() throws Exception {
         var classpath = System.getProperty("openedge.testDriverStubClasspath");
         var urls = Arrays.stream(classpath.split(java.util.regex.Pattern.quote(System.getProperty("path.separator"))))
-            .map(Path::of)
+            .map(path -> Path.of(path))
             .map(Path::toUri)
             .map(uri -> {
                 try {
