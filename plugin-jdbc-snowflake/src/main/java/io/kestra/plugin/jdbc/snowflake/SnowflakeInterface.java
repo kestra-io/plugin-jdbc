@@ -125,7 +125,7 @@ public interface SnowflakeInterface extends JdbcConnectionInterface {
         description = """
             Routes the driver traffic (login, queries and stage file transfers) through an HTTP proxy, with optional Basic authentication.
             Set `type` to `HTTP`: the default `DIRECT` means no proxy. `SOCKS` is not supported.
-            When set, it overrides any proxy parameter (`useProxy`, `proxyHost`, ...) present in the JDBC `url`.
+            With `type: HTTP`, it overrides any proxy parameter (`useProxy`, `proxyHost`, ...) present in the JDBC `url`; `DIRECT` leaves proxy parameters in the `url` untouched.
 
             Example:
             ```yaml
@@ -192,8 +192,7 @@ public interface SnowflakeInterface extends JdbcConnectionInterface {
     }
 
     /**
-     * Maps a {@link ProxyConfiguration} to the Snowflake driver proxy properties. Driver properties are
-     * per session and override the same parameters set in the JDBC URL. All of them are String-typed.
+     * Maps a {@link ProxyConfiguration} to the String-typed Snowflake driver proxy properties.
      */
     static void renderProxy(RunContext runContext, ProxyConfiguration proxy, Properties properties) throws IllegalVariableEvaluationException {
         if (proxy == null) {
@@ -225,8 +224,8 @@ public interface SnowflakeInterface extends JdbcConnectionInterface {
                 properties.put("proxyPort", String.valueOf(rPort));
                 properties.put("proxyProtocol", "http");
 
-                runContext.render(proxy.getUsername()).as(String.class).ifPresent(u -> properties.put("proxyUser", u));
-                runContext.render(proxy.getPassword()).as(String.class).ifPresent(p -> properties.put("proxyPassword", p));
+                runContext.render(proxy.getUsername()).as(String.class).ifPresent(rUsername -> properties.put("proxyUser", rUsername));
+                runContext.render(proxy.getPassword()).as(String.class).ifPresent(rPassword -> properties.put("proxyPassword", rPassword));
             }
         }
     }

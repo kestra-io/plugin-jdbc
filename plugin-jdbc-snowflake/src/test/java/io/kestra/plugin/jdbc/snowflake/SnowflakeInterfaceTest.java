@@ -8,8 +8,6 @@ import io.kestra.core.runners.RunContextFactory;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
 import java.net.Proxy;
 import java.util.Map;
 import java.util.Properties;
@@ -19,6 +17,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.hasKey;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @KestraTest
 class SnowflakeInterfaceTest {
@@ -168,6 +167,23 @@ class SnowflakeInterfaceTest {
         assertThat(properties.get("proxyHost"), is("proxy.local"));
         assertThat(properties.get("proxyPort"), is("8080"));
         assertThat(properties.get("proxyProtocol"), is("http"));
+        assertThat(properties.get("proxyUser"), is("user"));
+        assertThat(properties.get("proxyPassword"), is("secret"));
+    }
+
+    @Test
+    void proxyTemplatedFieldsAreRendered() throws Exception {
+        var properties = renderProxy(ProxyConfiguration.builder()
+            .type(Property.ofExpression("{{ 'HTTP' }}"))
+            .address(Property.ofExpression("{{ 'proxy.local' }}"))
+            .port(Property.ofExpression("{{ 8080 }}"))
+            .username(Property.ofExpression("{{ 'user' }}"))
+            .password(Property.ofExpression("{{ 'secret' }}"))
+            .build());
+
+        assertThat(properties.get("useProxy"), is("true"));
+        assertThat(properties.get("proxyHost"), is("proxy.local"));
+        assertThat(properties.get("proxyPort"), is("8080"));
         assertThat(properties.get("proxyUser"), is("user"));
         assertThat(properties.get("proxyPassword"), is("secret"));
     }
