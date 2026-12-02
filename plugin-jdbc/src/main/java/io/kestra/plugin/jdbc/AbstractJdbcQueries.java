@@ -107,6 +107,10 @@ public abstract class AbstractJdbcQueries extends AbstractJdbcBaseQuery implemen
             for (String query : queries) {
                 var statementStartedAt = System.nanoTime();
                 var affectedBefore = affectedRows.size();
+                var span = TraceUtils.startSpan(
+                    runContext, this.getClass(), "execute",
+                    () -> TraceUtils.from(this.runningConnection, query, this.sqlSyntax())
+                );
                 // Create statement, execute
                 try (PreparedStatement stmt = prepareStatement(runContext, this.runningConnection, query)) {
                     this.runningStatement = stmt;
@@ -151,6 +155,7 @@ public abstract class AbstractJdbcQueries extends AbstractJdbcBaseQuery implemen
                     }
                 } finally {
                     this.runningStatement = null;
+                    span.end();
                 }
             }
             if (useTransactions) {
