@@ -30,7 +30,6 @@ import static io.kestra.plugin.jdbc.SqlSplitter.getQueries;
 @Getter
 @NoArgsConstructor
 public abstract class AbstractJdbcQuery extends AbstractJdbcBaseQuery implements RunnableTask<AbstractJdbcQuery.Output> {
-
     // will be used when killing
     @Getter(AccessLevel.NONE)
     private transient volatile Statement runningStatement;
@@ -84,6 +83,7 @@ public abstract class AbstractJdbcQuery extends AbstractJdbcBaseQuery implements
             var durationNanos = 0L;
             var startedAt = System.nanoTime();
 
+            var span = TraceUtils.startSpan(runContext, this.getClass(), "execute", () -> TraceUtils.from(conn, rSql, this.sqlSyntax()));
             try (Statement stmt = this.getParameters() == null ? this.createStatement(this.runningConnection) : this.prepareStatement(runContext, this.runningConnection, rSql)) {
                 this.runningStatement = stmt;
 
@@ -147,6 +147,8 @@ public abstract class AbstractJdbcQuery extends AbstractJdbcBaseQuery implements
 
                 durationNanos = System.nanoTime() - startedAt;
                 warnings = JdbcExecutionSupport.countWarnings(stmt);
+            } finally {
+                span.end();
             }
 
             executeAfterSQL(runContext, conn, logger, supportsTx);
@@ -204,6 +206,10 @@ public abstract class AbstractJdbcQuery extends AbstractJdbcBaseQuery implements
             }
 
             if (afterSQLStatements == 1) {
+                var span = TraceUtils.startSpan(
+                    runContext, this.getClass(), "afterExecute",
+                    () -> TraceUtils.from(conn, rAfterSQL, this.sqlSyntax())
+                );
                 try (Statement afterStmt = this.getParameters() == null ? this.createStatement(this.runningConnection) : this.prepareStatement(runContext, this.runningConnection, rAfterSQL)) {
                     logger.debug("Executing afterSQL: {}", rAfterSQL);
 
@@ -218,6 +224,8 @@ public abstract class AbstractJdbcQuery extends AbstractJdbcBaseQuery implements
                         }
                         case Statement statement -> statement.execute(rAfterSQL);
                     }
+                } finally {
+                    span.end();
                 }
 
                 // Commit if transaction was used
