@@ -1,6 +1,7 @@
 package io.kestra.plugin.jdbc.snowflake;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Metric;
 import io.kestra.core.models.annotations.Plugin;
@@ -59,6 +60,29 @@ import java.util.Properties;
                     password: "{{ secret('SNOWFLAKE_PASSWORD') }}"
                     sql: "INSERT INTO demo_db.public.customers_new (year_month, store_code, update_date) values {% for row in outputs.select.rows %} ({{ row.year_month }}, {{ row.store_code }}, TO_DATE('{{ row.date }}', 'MONTH DD, YYYY') ) {% if not loop.last %}, {% endif %} {% endfor %}"
                 """
+        ),
+        @Example(
+            full = true,
+            title = "Execute a query through an authenticated HTTP proxy.",
+            code = """
+                id: snowflake_query_proxy
+                namespace: company.team
+
+                tasks:
+                  - id: select
+                    type: io.kestra.plugin.jdbc.snowflake.Query
+                    url: jdbc:snowflake://<account_identifier>.snowflakecomputing.com
+                    username: snowflake_user
+                    password: "{{ secret('SNOWFLAKE_PASSWORD') }}"
+                    proxy:
+                      type: HTTP
+                      address: proxy.company.com
+                      port: 8080
+                      username: proxy_user
+                      password: "{{ secret('PROXY_PASSWORD') }}"
+                    sql: SELECT * FROM demo_db.public.customers
+                    fetchType: FETCH
+                """
         )
     },
     metrics = {
@@ -109,6 +133,9 @@ public class Query extends AbstractJdbcQuery implements SnowflakeInterface {
 
     @PluginProperty(group = "advanced")
     private Property<String> queryTag;
+
+    @PluginProperty(group = "connection")
+    private ProxyConfiguration proxy;
 
     @Override
     public Properties connectionProperties(RunContext runContext) throws Exception {

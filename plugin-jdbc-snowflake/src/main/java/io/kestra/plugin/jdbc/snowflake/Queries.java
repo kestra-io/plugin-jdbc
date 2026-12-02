@@ -1,6 +1,7 @@
 package io.kestra.plugin.jdbc.snowflake;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Metric;
 import io.kestra.core.models.annotations.Plugin;
@@ -101,6 +102,9 @@ public class Queries extends AbstractJdbcQueries implements SnowflakeInterface {
 
     @PluginProperty(group = "advanced")
     private Property<String> queryTag;
+
+    @PluginProperty(group = "connection")
+    private ProxyConfiguration proxy;
 
     @Override
     public Properties connectionProperties(RunContext runContext) throws Exception {
