@@ -191,10 +191,7 @@ public interface SnowflakeInterface extends JdbcConnectionInterface {
         renderProxy(runContext, this.getProxy(), properties);
     }
 
-    /**
-     * Maps a {@link ProxyConfiguration} to the String-typed Snowflake driver proxy properties.
-     */
-    static void renderProxy(RunContext runContext, ProxyConfiguration proxy, Properties properties) throws IllegalVariableEvaluationException {
+    private static void renderProxy(RunContext runContext, ProxyConfiguration proxy, Properties properties) throws IllegalVariableEvaluationException {
         if (proxy == null) {
             return;
         }

@@ -17,7 +17,6 @@ import java.net.Proxy;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.sql.DriverManager;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -116,20 +115,15 @@ class SnowflakeProxyTest {
     @Test
     void queryConnectsThroughAuthenticatedProxy() throws Exception {
         var query = Query.builder()
-            .url(Property.ofValue("jdbc:snowflake://" + HOST))
+            .url(Property.ofValue("jdbc:snowflake://" + HOST + "?loginTimeout=5&networkTimeout=5000&maxHttpRetries=1"))
             .username(Property.ofValue("user"))
             .password(Property.ofValue("password"))
+            .sql(Property.ofValue("SELECT 1"))
             .proxy(proxyConfiguration())
             .build();
 
-        var properties = query.connectionProperties(runContextFactory.of(Map.of()));
-        properties.put("loginTimeout", "5");
-        properties.put("networkTimeout", "5000");
-        properties.put("maxHttpRetries", "1");
-
-        query.registerDriver();
-        try (var ignored = DriverManager.getConnection("jdbc:snowflake://" + HOST, properties)) {
-            // the tunnel leads nowhere, only the proxy log matters
+        try {
+            query.run(runContextFactory.of(Map.of()));
         } catch (Exception expected) {
             // expected: no real Snowflake behind the proxy
         }
