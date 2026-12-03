@@ -1,5 +1,6 @@
 package io.kestra.plugin.jdbc.snowflake;
 
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.Example;
 import io.kestra.core.models.annotations.Plugin;
 import io.kestra.core.models.annotations.PluginProperty;
@@ -81,6 +82,9 @@ public class Trigger extends AbstractJdbcTrigger implements SnowflakeInterface {
 
     private Property<String> queryTag;
 
+    @PluginProperty(group = "connection")
+    private ProxyConfiguration proxy;
+
     @Override
     protected AbstractJdbcQuery.Output runQuery(RunContext runContext) throws Exception {
         var queryBuilder = Query.builder()
@@ -102,6 +106,7 @@ public class Trigger extends AbstractJdbcTrigger implements SnowflakeInterface {
             .database(this.getDatabase())
             .schema(this.getSchema())
             .role(this.getRole())
+            .proxy(this.getProxy())
             .parameters(this.getParameters());
 
         if (this.getUsername() != null) {

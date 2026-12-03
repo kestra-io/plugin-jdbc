@@ -1,12 +1,14 @@
 package io.kestra.plugin.jdbc.snowflake;
 
 import io.kestra.core.exceptions.IllegalVariableEvaluationException;
+import io.kestra.core.http.client.configurations.ProxyConfiguration;
 import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.jdbc.JdbcConnectionInterface;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.net.Proxy;
 import java.util.Properties;
 import java.util.regex.Pattern;
 
@@ -117,6 +119,27 @@ public interface SnowflakeInterface extends JdbcConnectionInterface {
     )
     Property<String> getQueryTag();
 
+    @PluginProperty(group = "connection")
+    @Schema(
+        title = "HTTP proxy used by the Snowflake JDBC driver",
+        description = """
+            Routes the driver traffic (login, queries and stage file transfers) through an HTTP proxy, with optional Basic authentication.
+            Set `type` to `HTTP`: the default `DIRECT` means no proxy. `SOCKS` is not supported.
+            With `type: HTTP`, it overrides any proxy parameter (`useProxy`, `proxyHost`, ...) present in the JDBC `url`; `DIRECT` leaves proxy parameters in the `url` untouched.
+
+            Example:
+            ```yaml
+            proxy:
+              type: HTTP
+              address: proxy.company.com
+              port: 8080
+              username: proxy_user
+              password: "{{ secret('PROXY_PASSWORD') }}"
+            ```
+            """
+    )
+    ProxyConfiguration getProxy();
+
     /**
      * @deprecated use {@link #getPrivateKey()} instead
      */
@@ -163,6 +186,44 @@ public interface SnowflakeInterface extends JdbcConnectionInterface {
         if (this.getQueryTag() != null) {
             var rQueryTag = runContext.render(this.getQueryTag()).as(String.class).orElseThrow();
             properties.put("query_tag", rQueryTag);
+        }
+
+        renderProxy(runContext, this.getProxy(), properties);
+    }
+
+    private static void renderProxy(RunContext runContext, ProxyConfiguration proxy, Properties properties) throws IllegalVariableEvaluationException {
+        if (proxy == null) {
+            return;
+        }
+
+        var rType = runContext.render(proxy.getType()).as(Proxy.Type.class).orElse(Proxy.Type.DIRECT);
+        var rAddress = runContext.render(proxy.getAddress()).as(String.class).orElse(null);
+
+        switch (rType) {
+            case SOCKS -> throw new IllegalArgumentException("Snowflake JDBC only supports HTTP proxies; set proxy.type to HTTP");
+            case DIRECT -> {
+                if (rAddress != null) {
+                    runContext.logger().warn("proxy.address is set but proxy.type is DIRECT, no proxy will be used; set proxy.type to HTTP");
+                }
+                return;
+            }
+            case HTTP -> {
+                var rPort = runContext.render(proxy.getPort()).as(Integer.class).orElse(null);
+                if (rAddress == null || rAddress.isBlank() || rPort == null) {
+                    throw new IllegalArgumentException("proxy.address and proxy.port are required when proxy.type is HTTP");
+                }
+                if (rPort < 1 || rPort > 65535) {
+                    throw new IllegalArgumentException("proxy.port must be between 1 and 65535, got " + rPort);
+                }
+
+                properties.put("useProxy", "true");
+                properties.put("proxyHost", rAddress);
+                properties.put("proxyPort", String.valueOf(rPort));
+                properties.put("proxyProtocol", "http");
+
+                runContext.render(proxy.getUsername()).as(String.class).ifPresent(rUsername -> properties.put("proxyUser", rUsername));
+                runContext.render(proxy.getPassword()).as(String.class).ifPresent(rPassword -> properties.put("proxyPassword", rPassword));
+            }
         }
     }
 
