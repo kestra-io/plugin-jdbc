@@ -51,7 +51,7 @@ import static io.kestra.core.utils.Rethrow.throwFunction;
                 namespace: company.team
                 tasks:
                   - id: query
-                    type: io.kestra.plugin.clickhouse.ClickHouseLocalCLI
+                    type: io.kestra.plugin.jdbc.clickhouse.ClickHouseLocalCLI
                     commands:
                       - SELECT count() FROM s3('https://datasets-documentation.s3.eu-west-3.amazonaws.com/house_parquet/house_0.parquet')
                 """
