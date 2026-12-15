@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -255,7 +254,7 @@ public class ChDB extends Task implements RunnableTask<ChDB.Output>, NamespaceFi
             .withWarningOnStdErr(true)
             .withTaskRunner(this.taskRunner)
             .withContainerImage(this.containerImage)
-            .withEnv(Optional.ofNullable(env).orElse(new HashMap<>()))
+            .withEnv(this.env == null ? new HashMap<>() : runContext.renderMap(this.env))
             .withNamespaceFiles(namespaceFiles)
             .withInputFiles(inputFiles)
             .withOutputFiles(List.of(rawFileName))
