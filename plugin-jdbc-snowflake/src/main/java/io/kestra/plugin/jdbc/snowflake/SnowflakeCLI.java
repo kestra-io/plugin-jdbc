@@ -170,7 +170,7 @@ public class SnowflakeCLI extends Task implements RunnableTask<ScriptOutput>, Na
         var rCommands = runContext.render(this.commands).asList(String.class);
         var rAccount = runContext.render(this.account).as(String.class).orElseThrow();
         var rUsername = runContext.render(this.username).as(String.class).orElseThrow();
-        var envVarsWithDefaultAuthentication = Optional.ofNullable(env).orElse(new HashMap<>());
+        Map<String, String> envVarsWithDefaultAuthentication = this.env == null ? new HashMap<>() : new HashMap<>(runContext.renderMap(this.env));
         envVarsWithDefaultAuthentication.putAll(Map.of(
             "SNOWFLAKE_ACCOUNT", rAccount,
             "SNOWFLAKE_USER", rUsername
