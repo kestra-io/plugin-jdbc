@@ -13,9 +13,11 @@ jar {
 }
 
 dependencies {
-    implementation("org.apache.pinot:pinot-jdbc-client:1.5.1") {
+    implementation("org.apache.pinot:pinot-jdbc-client:1.6.0") {
         exclude group: 'org.slf4j'
         exclude group: 'com.fasterxml.jackson.core'
+        // pom-only artifact pulled by pinot-spi 1.6.0, breaks shadowJar (cannot be expanded as a ZIP)
+        exclude group: 'org.codehaus.groovy', module: 'groovy-all'
     }
     implementation project(':plugin-jdbc')
 
