@@ -5,4 +5,4 @@ RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 RUN pip install --upgrade pip
 RUN pip install --no-cache snowflake-cli
 # snowflake-cli pins a pip that vendors a vulnerable urllib3
-RUN pip install --no-cache --upgrade pip
+RUN pip install --no-cache pip==26.3.1
