@@ -67,6 +67,10 @@ updates:
     # cooldown never delays security updates
     cooldown:
       default-days: 7
+    # snowflake-cli dependencies have no Python 3.15 wheels and the image has no compiler
+    ignore:
+      - dependency-name: "python"
+        versions: [">=3.14"]
     commit-message:
       prefix: "build(deps)"
     open-pull-requests-limit: 20
