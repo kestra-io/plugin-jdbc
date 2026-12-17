@@ -13,6 +13,13 @@ import java.util.Properties;
 public interface DuckDbQueryInterface extends JdbcConnectionInterface {
     List<String> DEFAULT_COMMUNITY_EXTENSIONS = List.of("ion");
 
+    String SETTINGS_NOTE = """
+        Configuration cannot be changed once the task has started. Plain `SET <name> = <literal>` and `RESET <name>` statements \
+        for harmless settings (`threads`, `memory_limit`, `TimeZone`, `s3_*`, `http_*`, `azure_*`, `hf_*`, and similar) are \
+        applied when the task starts, not at their position in the SQL, and are removed from the SQL that runs. \
+        Other configuration changes, including file-access and logging settings, are refused.
+        """;
+
     String ALLOWED_PATHS_NOTE = """
         Paths outside the task working directory, including a persistent database file at a host path such as \
         `url: jdbc:duckdb:/data/warehouse.duckdb`, are only accessible when their directory is listed in the \

@@ -44,7 +44,7 @@ final class DuckDbConnectionSetup {
         properties.putIfAbsent("extension_repository_directory", Files.createDirectories(base.resolve("repositories")).toString());
     }
 
-    static void configureSession(
+    static String configureSession(
         RunContext runContext,
         Connection connection,
         Path pluginDirectory,
@@ -71,7 +71,9 @@ final class DuckDbConnectionSetup {
             }
         }
 
-        DuckDbSandbox.apply(runContext, connection, pluginDirectory, rSql);
+        var hoisted = DuckDbSettingStatements.hoist(rSql);
+        DuckDbSandbox.apply(runContext, connection, pluginDirectory, hoisted, hoisted.sql());
+        return hoisted.sql();
     }
 
     private static List<String> renderExtensions(RunContext runContext, Property<List<String>> communityExtensions)

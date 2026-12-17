@@ -1,6 +1,7 @@
 package io.kestra.plugin.jdbc.duckdb;
 
 import io.kestra.core.runners.RunContext;
+import io.kestra.plugin.jdbc.SqlTokenizer.TokenType;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,7 +17,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 /**
  * Confines DuckDB file access to the task working directory, using DuckDB's own file-system restrictions.
@@ -38,19 +38,18 @@ final class DuckDbSandbox {
     // Startup options a flow may set in the JDBC URL; anything else could weaken the sandbox before it is applied.
     private static final Set<String> ALLOWED_URL_OPTIONS = Set.of("motherduck_token");
 
-    private static final Pattern HTTPFS_FEATURES = Pattern.compile(
-        "\\b(?:s3|http|hf|gcs|r2)_[a-z_]+|\\bcreate\\s+(?:or\\s+replace\\s+)?(?:persistent\\s+|temporary\\s+)?secret\\b",
-        Pattern.CASE_INSENSITIVE
-    );
+    private static final Set<String> SECRET_TYPES_FOR_HTTPFS = Set.of("s3", "gcs", "r2", "http", "huggingface", "hf");
 
     private static final List<String> FILE_REFUSALS = List.of(
         "file system operations are disabled by configuration", "Cannot access file", "Cannot access directory"
     );
     private static final List<String> SETTING_REFUSALS = List.of(
-        "while database is running", "when enable_external_access is disabled", "has been disabled"
+        "configuration has been locked", "while database is running", "when enable_external_access is disabled", "has been disabled"
     );
-    private static final String SETTINGS_HINT = "File-access settings cannot be changed in task SQL. "
-        + "Ask an administrator to list the directory in the `allowed-paths` plugin configuration.";
+    private static final String SETTINGS_HINT = "Configuration cannot be changed in task SQL after the task has started: "
+        + "file-access and logging settings are never allowed. Only plain `SET <name> = <literal>` statements for settings such as "
+        + "threads, memory_limit, TimeZone, and the s3_*, http_*, azure_* and hf_* options are accepted, and they are applied "
+        + "when the task starts. For file access, ask an administrator to list the directory in the `allowed-paths` plugin configuration.";
 
     private static final String HINT = "Only the task working directory and the directories an administrator lists in the "
         + "`allowed-paths` plugin configuration are accessible to DuckDB. Relative paths written as plain literals in file "
@@ -77,15 +76,22 @@ final class DuckDbSandbox {
         }
     }
 
-    static void apply(RunContext runContext, Connection connection, Path pluginDirectory, String rSql) throws Exception {
+    static void apply(
+        RunContext runContext, Connection connection, Path pluginDirectory, DuckDbSettingStatements.Hoisted hoisted, String rSql
+    ) throws Exception {
         var workingDirectory = runContext.workingDir().path().toRealPath();
         var allowed = new LinkedHashSet<String>();
         allowed.add(directoryPrefix(workingDirectory));
         allowed.add(directoryPrefix(pluginDirectory));
         adminAllowedPaths(runContext).forEach(path -> allowed.add(directoryPrefix(path)));
 
-        prepareExtensions(runContext, connection, pluginDirectory, rSql);
+        prepareExtensions(runContext, connection, pluginDirectory, rSql, hoisted);
         allowed.addAll(REMOTE_PREFIXES);
+
+        // Allowlisted settings run first: nothing can be changed once the configuration is locked.
+        for (var statement : hoisted.statements()) {
+            execute(connection, statement);
+        }
 
         var tempDirectory = Files.createDirectories(pluginDirectory.resolve("tmp"));
         execute(connection, "SET temp_directory = " + literal(tempDirectory.toString()));
@@ -94,36 +100,55 @@ final class DuckDbSandbox {
         execute(connection, "SET autoload_known_extensions = false");
         execute(connection, "SET allowed_directories = [" + String.join(", ", allowed.stream().map(DuckDbSandbox::literal).toList()) + "]");
         execute(connection, "SET enable_external_access = false");
+        execute(connection, "SET lock_configuration = true");
     }
 
-    static boolean referencesRemote(String sql) {
-        if (sql == null) {
-            return false;
-        }
-        var lower = sql.toLowerCase(Locale.ROOT);
-        return REMOTE_PREFIXES.stream().anyMatch(lower::contains);
-    }
-
-    // Settings and secret types registered by httpfs only exist once it is loaded, and autoload is off after the sandbox.
-    private static boolean needsHttpfs(String sql) {
-        return referencesRemote(sql) || HTTPFS_FEATURES.matcher(sql).find();
-    }
-
-    private static void prepareExtensions(RunContext runContext, Connection connection, Path pluginDirectory, String sql) {
-        if (sql == null) {
-            return;
-        }
-        var lower = sql.toLowerCase(Locale.ROOT);
+    // Only literal text counts: column names and comments must not trigger a network install.
+    private static Set<String> extensionsNeeded(String sql, DuckDbSettingStatements.Hoisted hoisted) {
         var extensions = new LinkedHashSet<>(DuckDbExtensionStatements.requested(sql));
-        if (needsHttpfs(sql)) {
-            extensions.add("httpfs");
-        }
-        if (AZURE_SCHEMES.stream().anyMatch(lower::contains)) {
-            extensions.add("azure");
+        for (var name : hoisted.names()) {
+            extensions.add(name.startsWith("azure_") ? "azure" : "httpfs");
         }
 
+        for (var statement : DuckDbStatementScanner.split(sql)) {
+            var tokens = statement.tokens();
+            for (var token : tokens) {
+                if (token.type() != TokenType.STRING) {
+                    continue;
+                }
+                var text = token.text().trim().toLowerCase(Locale.ROOT);
+                if (AZURE_SCHEMES.stream().anyMatch(text::startsWith)) {
+                    extensions.add("azure");
+                } else if (REMOTE_PREFIXES.stream().anyMatch(text::startsWith)) {
+                    extensions.add("httpfs");
+                }
+            }
+
+            var isSecret = tokens.getFirst().isWord("create")
+                && tokens.stream().limit(6).anyMatch(token -> token.isWord("secret"));
+            if (!isSecret) {
+                continue;
+            }
+            for (var i = 0; i + 1 < tokens.size(); i++) {
+                if (tokens.get(i).isWord("type")) {
+                    var type = tokens.get(i + 1).text().toLowerCase(Locale.ROOT);
+                    if (type.equals("azure")) {
+                        extensions.add("azure");
+                    } else if (SECRET_TYPES_FOR_HTTPFS.contains(type)) {
+                        extensions.add("httpfs");
+                    }
+                    break;
+                }
+            }
+        }
+        return extensions;
+    }
+
+    private static void prepareExtensions(
+        RunContext runContext, Connection connection, Path pluginDirectory, String sql, DuckDbSettingStatements.Hoisted hoisted
+    ) {
         var httpfsLoaded = false;
-        for (var extension : extensions) {
+        for (var extension : extensionsNeeded(sql, hoisted)) {
             try {
                 try {
                     execute(connection, "LOAD " + extension);

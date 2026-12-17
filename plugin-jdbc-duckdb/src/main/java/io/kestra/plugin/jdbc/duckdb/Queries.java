@@ -40,6 +40,7 @@ import java.util.Map;
     title = "Execute multiple SQL statements against DuckDB",
     description = "Runs multiple SQL statements in DuckDB embedded analytical database. Supports reading from CSV, Parquet, and JSON files directly. Can work with in-memory databases or persistent database files. Supports parameterized queries, transactions (default enabled), and all fetch modes. Can output the database file to internal storage."
         + " File access is confined to the task working directory: relative paths in file functions and `COPY` resolve to the working directory, dynamically built paths must be absolute (for example `'{{ workingDir }}/file.csv'`), and an administrator can allow extra directories.\n\n"
+        + DuckDbQueryInterface.SETTINGS_NOTE + "\n"
         + DuckDbQueryInterface.ALLOWED_PATHS_NOTE
 )
 @Plugin(
@@ -368,6 +369,6 @@ public class Queries extends AbstractJdbcQueries implements DuckDbQueryInterface
     @Override
     protected void beforeExecute(RunContext runContext, Connection connection) throws Exception {
         var rSql = runContext.render(this.sql).as(String.class, this.additionalVars).orElseThrow();
-        DuckDbConnectionSetup.configureSession(runContext, connection, this.pluginDirectory, rSql, this.communityExtensions);
+        this.sql = Property.ofValue(DuckDbConnectionSetup.configureSession(runContext, connection, this.pluginDirectory, rSql, this.communityExtensions));
     }
 }

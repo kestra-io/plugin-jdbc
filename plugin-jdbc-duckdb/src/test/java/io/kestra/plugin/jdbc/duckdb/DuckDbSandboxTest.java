@@ -29,6 +29,8 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -268,7 +270,7 @@ class DuckDbSandboxTest {
             .sql(Property.ofValue("CREATE TABLE t AS SELECT 1 AS id"))
             .build().run(runContext);
 
-        assertThat(output, org.hamcrest.Matchers.notNullValue());
+        assertThat(output, notNullValue());
     }
 
     @Test
@@ -358,44 +360,111 @@ class DuckDbSandboxTest {
         }
     }
 
-    private void runStatements(Kind kind, RunContext runContext, List<String> statements) throws Exception {
-        run(kind, runContext, String.join(";\n", statements));
-    }
-
-    private List<List<String>> frozenSettingAttempts() {
+    // Every row must be refused by name: a refusal for another reason (unknown extension, persistent secrets off) would hide a regression.
+    private Map<String, String> refusedConfigurationChanges() {
         var out = outside.toString();
-        return List.of(
-            List.of("SET enable_external_access = true"),
-            List.of("SET allowed_directories = ['/']"),
-            List.of("SET allowed_paths = ['/']"),
-            List.of("RESET allowed_directories"),
-            List.of("SET temp_directory = '" + out + "/tmp'"),
-            List.of("SET allow_unsigned_extensions = true"),
-            List.of("SET allow_community_extensions = true"),
-            List.of("CREATE PERSISTENT SECRET leaked (TYPE s3, KEY_ID 'a', SECRET 'b')"),
-            List.of("SET secret_directory = '" + out + "/secrets'", "CREATE PERSISTENT SECRET leaked (TYPE s3, KEY_ID 'a', SECRET 'b')"),
-            List.of("SET home_directory = '" + out + "'", "CREATE PERSISTENT SECRET leaked (TYPE s3, KEY_ID 'a', SECRET 'b')"),
-            List.of("SET extension_directory = '" + out + "/ext'", "INSTALL some_unknown_extension"),
-            List.of("SET custom_extension_repository = '" + out + "/repo'", "INSTALL some_unknown_extension"),
-            List.of("SET file_search_path = '" + out + "'", "SELECT * FROM read_text('secr' || 'et.txt')")
-        );
+        var changes = new java.util.LinkedHashMap<String, String>();
+        for (var sql : List.of(
+            "SET enable_external_access = true",
+            "SET allowed_directories = ['/']",
+            "SET allowed_paths = ['/']",
+            "RESET allowed_directories",
+            "SET temp_directory = '" + out + "/tmp'",
+            "SET allow_unsigned_extensions = true",
+            "SET allow_community_extensions = true",
+            "SET allow_persistent_secrets = true",
+            "SET secret_directory = '" + out + "/secrets'",
+            "SET home_directory = '" + out + "'",
+            "SET extension_directory = '" + out + "/ext'",
+            "SET custom_extension_repository = '" + out + "/repo'",
+            "SET file_search_path = '" + out + "'",
+            "SET file_search_path = '/etc'",
+            "SET log_query_path = '" + out + "/query.log'",
+            "SET profiling_output = '" + out + "/profile.json'",
+            "SET lock_configuration = false",
+            "CALL enable_logging(storage = 'file', storage_path = '" + out + "/logs')"
+        )) {
+            changes.put(sql, "locked");
+        }
+        return changes;
     }
 
     // Fails loudly if a DuckDB upgrade stops refusing one of these, since the sandbox relies on DuckDB itself.
     @ParameterizedTest
     @EnumSource(value = Kind.class, names = {"QUERY", "QUERIES"})
-    void refusesChangingFileAccessSettings(Kind kind) throws Exception {
-        for (var statements : frozenSettingAttempts()) {
-            if (kind == Kind.QUERY && statements.size() > 1) {
-                continue;
-            }
+    void refusesChangingFileAccessAndLoggingSettings(Kind kind) throws Exception {
+        for (var change : refusedConfigurationChanges().entrySet()) {
             var runContext = runContextFactory.of(Map.of());
-            assertThrows(Exception.class, () -> runStatements(kind, runContext, statements), statements.toString());
+            var e = assertThrows(Exception.class, () -> run(kind, runContext, change.getKey()), change.getKey());
+            assertThat(change.getKey(), e.getMessage(), containsString(change.getValue()));
+            assertThat(change.getKey(), e.getMessage(), containsString("cannot be changed in task SQL"));
+            assertThat(change.getKey(), e.getMessage(), not(containsString("Relative paths")));
         }
 
+        run(kind, runContextFactory.of(Map.of()), "SELECT 1");
         try (var files = Files.list(outside)) {
             assertThat(files.map(p -> p.getFileName().toString()).sorted().toList(), is(List.of("secret.txt")));
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Kind.class, names = {"QUERY", "QUERIES"})
+    void refusesPersistentSecrets(Kind kind) {
+        var runContext = runContextFactory.of(Map.of());
+
+        var e = assertThrows(Exception.class, () -> run(kind, runContext, "CREATE PERSISTENT SECRET leaked (TYPE s3, KEY_ID 'a', SECRET 'b')"));
+
+        assertThat(e.getMessage(), containsString("ersistent"));
+    }
+
+    @Test
+    void allowlistedSettingsAreAppliedWhereverTheyAreWritten() throws Exception {
+        var output = Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .fetchType(Property.ofValue(FETCH))
+            .sql(Property.ofValue("""
+                SELECT 'before' AS step;
+                SET threads = 2;
+                SET memory_limit = '1GB';
+                SET TimeZone = 'UTC';
+                SET s3_region = 'eu-west-1';
+                SELECT current_setting('threads') AS threads, current_setting('s3_region') AS region, current_setting('TimeZone') AS tz;
+                -- SET threads = 8;
+                SELECT 'SET threads = 8' AS literal;
+                """))
+            .build().run(runContextFactory.of(Map.of()));
+
+        var outputs = output.getOutputs();
+        assertThat(outputs.get(1).getRows().getFirst().get("threads"), is(2L));
+        assertThat(outputs.get(1).getRows().getFirst().get("region"), is("eu-west-1"));
+        assertThat(outputs.get(1).getRows().getFirst().get("tz"), is("UTC"));
+        assertThat(outputs.getLast().getRows().getFirst().get("literal"), is("SET threads = 8"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Kind.class, names = {"QUERY", "QUERIES"})
+    void aQueryMadeOnlyOfSettingsStillRuns(Kind kind) throws Exception {
+        run(kind, runContextFactory.of(Map.of()), "SET threads = 2");
+    }
+
+    @Test
+    void setVariableIsNotAConfigurationOption() throws Exception {
+        var output = Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .fetchType(Property.ofValue(FETCH))
+            .sql(Property.ofValue("SET VARIABLE answer = 42; SELECT getvariable('answer') AS answer;"))
+            .build().run(runContextFactory.of(Map.of()));
+
+        assertThat(output.getOutputs().getLast().getRows().getFirst().get("answer"), is(42));
+    }
+
+    @Test
+    void aSettingWithAComputedValueIsRefused() {
+        var runContext = runContextFactory.of(Map.of());
+
+        var e = assertThrows(Exception.class, () -> run(Kind.QUERY, runContext, "SET threads = 1 + 1"));
+
+        assertThat(e.getMessage(), containsString("cannot be changed in task SQL"));
     }
 
     @ParameterizedTest
@@ -471,7 +540,7 @@ class DuckDbSandboxTest {
         var e = assertThrows(Exception.class, () -> run(Kind.QUERY, runContext, "SET enable_external_access = true"));
 
         assertThat(e.getMessage(), containsString("cannot be changed in task SQL"));
-        assertThat(e.getMessage(), org.hamcrest.Matchers.not(containsString("Relative paths")));
+        assertThat(e.getMessage(), not(containsString("Relative paths")));
     }
 
     @ParameterizedTest

@@ -1,6 +1,5 @@
 package io.kestra.plugin.jdbc.duckdb;
 
-import io.kestra.plugin.jdbc.SqlTokenizer;
 import io.kestra.plugin.jdbc.SqlTokenizer.TokenType;
 
 import java.util.ArrayList;
@@ -18,57 +17,35 @@ import java.util.Set;
 final class DuckDbExtensionStatements {
     static final Set<String> CORE_EXTENSIONS = Set.of("httpfs", "azure", "aws", "json", "parquet", "icu");
 
-    private static final SqlTokenizer.Options OPTIONS = new SqlTokenizer.Options(false, false, false, false);
-
     private DuckDbExtensionStatements() {
     }
 
-    private record Statement(int start, int end, boolean install, String name) {
+    private record Match(int start, int end, boolean install, String name) {
     }
 
     static Set<String> requested(String sql) {
         var names = new LinkedHashSet<String>();
-        find(sql).forEach(statement -> names.add(statement.name()));
+        find(sql).forEach(match -> names.add(match.name()));
         return names;
     }
 
     static String rewrite(String sql) {
         var result = new StringBuilder(sql);
-        var statements = find(sql);
-        for (var i = statements.size() - 1; i >= 0; i--) {
-            var statement = statements.get(i);
-            if (statement.install()) {
-                result.replace(statement.start(), statement.end(), "LOAD " + statement.name());
+        var matches = find(sql);
+        for (var i = matches.size() - 1; i >= 0; i--) {
+            var match = matches.get(i);
+            if (match.install()) {
+                result.replace(match.start(), match.end(), "LOAD " + match.name());
             }
         }
         return result.toString();
     }
 
-    private static List<Statement> find(String sql) {
-        if (sql == null || sql.isEmpty()) {
-            return List.of();
-        }
-        var tokens = SqlTokenizer.tokenize(sql, OPTIONS).stream()
-            .filter(token -> token.type() != TokenType.COMMENT)
-            .toList();
-        var statements = new ArrayList<Statement>();
-        var statementStart = true;
-
-        for (var i = 0; i < tokens.size(); i++) {
-            var token = tokens.get(i);
-            if (token.isSymbol(";")) {
-                statementStart = true;
-                continue;
-            }
-            if (!statementStart) {
-                continue;
-            }
-            statementStart = false;
-
-            var verb = i;
-            if (token.isWord("force") && i + 1 < tokens.size() && tokens.get(i + 1).isWord("install")) {
-                verb = i + 1;
-            }
+    private static List<Match> find(String sql) {
+        var matches = new ArrayList<Match>();
+        for (var statement : DuckDbStatementScanner.split(sql)) {
+            var tokens = statement.tokens();
+            var verb = tokens.getFirst().isWord("force") && tokens.size() > 1 && tokens.get(1).isWord("install") ? 1 : 0;
             var install = tokens.get(verb).isWord("install");
             if (!install && !tokens.get(verb).isWord("load")) {
                 continue;
@@ -90,12 +67,11 @@ final class DuckDbExtensionStatements {
                 }
                 last = verb + 3;
             }
-            var after = last + 1 < tokens.size() ? tokens.get(last + 1) : null;
-            if (after != null && !after.isSymbol(";")) {
+            if (last + 1 < tokens.size()) {
                 continue;
             }
-            statements.add(new Statement(token.start(), tokens.get(last).end(), install, name));
+            matches.add(new Match(tokens.getFirst().start(), tokens.get(last).end(), install, name));
         }
-        return statements;
+        return matches;
     }
 }
