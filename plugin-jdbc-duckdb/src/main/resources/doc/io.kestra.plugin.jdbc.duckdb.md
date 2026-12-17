@@ -6,7 +6,7 @@ Write standard DuckDB SQL in the task `sql` property. For self-contained workflo
 
 This plugin bundles the DuckDB `ion` extension for Linux AMD64 and ARM64, so Amazon Ion files can be read with `read_ion(...)` without a network download on these platforms.
 
-For DuckDB 2.0, the bundled files are loaded through a local repository pinned with the matching DuckDB release's community public keys. Signature validation stays enabled. Repository definitions, bundled source files and bundled installations are kept in the task's temporary directory. Bundled installation temporarily selects a task-local extension cache, then restores DuckDB's worker cache before user SQL runs. Community and autoloaded extensions retain the default cache, including pre-provisioned `~/.duckdb/extensions`, and can be reused across tasks. Repository changes are forbidden after the bundled installation. On other platforms, or if bundled loading fails, the plugin attempts to install Ion from the community repository and logs a warning if installation or loading fails.
+For DuckDB 2.0, the bundled files are loaded through a local repository pinned with the matching DuckDB release's community public keys. Signature validation stays enabled. Repository definitions, bundled source files and bundled installations are kept in the task's temporary directory. Bundled installation temporarily selects a task-local extension cache, then restores DuckDB's worker cache before user SQL runs. Other allowed community extensions use the worker's default cache and can be reused across tasks. Repository changes are forbidden after the bundled installation. On other platforms, or if bundled loading fails, the plugin attempts to install Ion from the community repository and logs a warning if installation or loading fails.
 
 This is useful in Kestra because some task outputs and internal data exchanges use Ion-compatible files, which can then be queried directly from DuckDB tasks.
 
@@ -61,7 +61,6 @@ Automatic capture is enabled by default and can be opted out of by setting `capt
 The following files are excluded from automatic capture:
 - Database files (`*.db` and `*.wal`)
 - Temporary files (`*.tmp`)
-- Extension downloads in `.duckdb_extensions/`
 - Pre-existing files that were not modified during query execution
 
 Safety limits are enforced to prevent unintended large uploads:
@@ -72,12 +71,56 @@ If either limit is exceeded, execution fails with an error explaining how to adj
 
 #### File paths
 
-DuckDB resolves relative paths against the Kestra process directory, not the task working directory. To stay safe:
+DuckDB file access is confined to the task working directory. Paths outside it, including a persistent database file at a host path such as `url: jdbc:duckdb:/data/warehouse.duckdb`, are only accessible when their directory is listed in the `allowed-paths` plugin configuration. Kestra matches plugin configurations by exact task type, so add one entry per type:
 
-- Read input files with `'{{ workingDir }}/data.csv'`. A relative `'data.csv'` also works as long as no file of that name exists in the process directory; if one does, the task fails instead of silently reading it.
-- Write files with `COPY ... TO '{{ workingDir }}/results.csv'` or `'{{ outputFiles.key }}'`. A relative `COPY ... TO 'results.csv'` lands in the process directory, is not captured as an output, and is visible to other executions. Kestra logs a warning when it detects such a write.
+```yaml
+kestra:
+  plugins:
+    configurations:
+      - type: io.kestra.plugin.jdbc.duckdb.Query
+        values:
+          allowed-paths:
+            - /data
+      - type: io.kestra.plugin.jdbc.duckdb.Queries
+        values:
+          allowed-paths:
+            - /data
+      - type: io.kestra.plugin.jdbc.duckdb.Trigger
+        values:
+          allowed-paths:
+            - /data
+```
 
-Write detection only scans the top level of the process directory, and it may report files written by other tasks running concurrently on the same worker.
+- Relative paths written as plain literals in file functions (`read_csv`, `read_parquet`, ...), `FROM 'file'` and `COPY` are resolved in the working directory, so `'data.csv'` reads the file provided through `inputFiles`.
+- A path built dynamically (concatenation, `format()`, variables or parameters) must be absolute, for example `'{{ workingDir }}/data.csv'`.
+- Write files with `COPY ... TO '{{ workingDir }}/results.csv'` or `'{{ outputFiles.key }}'` so they are captured as outputs.
+- A relative database file in `url` (for example `jdbc:duckdb:my.db`) is created in the working directory.
+
+#### Settings and extensions
+
+Configuration cannot be changed once the task has started. Plain `SET <name> = <literal>` and `RESET <name>` statements for harmless settings (`threads`, `memory_limit`, `TimeZone`, `s3_*`, `http_*`, `azure_*`, `hf_*`, `lambda_syntax`, `error_on_division_by_zero`, `enable_legacy_parser`, and similar) are applied when the task starts, not at their position in the SQL, and are removed from the SQL that runs. Other configuration changes, including file-access and logging settings, are refused.
+
+Statement-level `INSTALL` (also `FORCE INSTALL` and `INSTALL AND LOAD`) of the core extensions `httpfs`, `azure`, `aws`, `json`, `parquet`, `icu` and `legacy_parser` is rewritten to `LOAD`: the plugin installs and loads these extensions when the task starts. Extensions from other repositories cannot be installed from task SQL.
+
+Community extensions are native code that runs inside the worker with its permissions: only allow extensions you trust. The bundled `ion` extension is allowed by default. Any other extension listed in `communityExtensions` is refused unless an administrator lists it in the `allowed-community-extensions` plugin configuration. Kestra matches plugin configurations by exact task type, so add one entry per type:
+
+```yaml
+kestra:
+  plugins:
+    configurations:
+      - type: io.kestra.plugin.jdbc.duckdb.Query
+        values:
+          allowed-community-extensions:
+            - h3
+      - type: io.kestra.plugin.jdbc.duckdb.Queries
+        values:
+          allowed-community-extensions:
+            - h3
+      - type: io.kestra.plugin.jdbc.duckdb.Trigger
+        values:
+          allowed-community-extensions:
+            - h3
+```
 
 ```yaml
 id: duckdb-paths
@@ -105,9 +148,9 @@ Review the [DuckDB migration guide](https://duckdb.org/docs/2.0/operations_manua
 - Replace `x -> x + 1` with `lambda x : x + 1`. Temporarily, use `SET lambda_syntax = 'enable_single_arrow'`.
 - Integer `//` and `%` by zero throw. Use `TRY(...)` or `SET error_on_division_by_zero=false` for NULL results.
 - Use DuckDB secrets for S3 credentials instead of URL parameters.
-- Only bundled installations use a temporary task-local cache, populated from the shipped binary without a network download. The worker's extension cache is restored before user SQL, so pre-provisioned, community and autoloaded extensions remain reusable across tasks; httpfs is not downloaded again for each task.
+- The bundled Ion installation uses a temporary task-local cache, populated from the shipped binary without a network download. The worker's extension cache is restored before user SQL. Core extensions such as `httpfs` are installed when the task starts, only when the SQL or a hoisted setting needs them, and are not autoloaded during the query.
 - For parser regressions, use `INSTALL AND LOAD legacy_parser;` followed by `SET enable_legacy_parser = true;`.
-- Bundled Ion installation locks extension repository changes for the session. SQL that changes `custom_extension_repository` or custom repository trust configuration after that installation may fail and must be reviewed.
+- Extension repository settings such as `custom_extension_repository` and repository trust configuration cannot be changed from task SQL. Community extensions other than the bundled `ion` must be listed in the `allowed-community-extensions` plugin configuration (see "Settings and extensions").
 - `VARIANT` results are now maps, lists and scalar values instead of opaque strings. `TIMESTAMPTZ_NS` values retain nanoseconds and are returned in UTC. Untyped NULL metadata changes from `INTEGER` to `"NULL"`; the values remain null.
 - Trigger now honors its configured/rendered `url`; earlier versions ignored it and polled a temporary database instead.
 - Review regex matching, factorial precedence, binary literals, transaction errors, duplicate-source MERGE operations, untyped NULLs, identifier case, and profiling/logging settings in the migration guide.

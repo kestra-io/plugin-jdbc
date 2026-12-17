@@ -86,7 +86,7 @@ final class DuckDbConnectionSetup {
      * Community extensions are installed before the sandbox is applied, so only the bundled ones and those an
      * administrator lists in the plugin configuration may be loaded. Flows cannot change that configuration.
      */
-    static void assertExtensionsAllowed(RunContext runContext, List<String> extensions) {
+    private static void assertExtensionsAllowed(RunContext runContext, List<String> extensions) {
         var allowed = allowedExtensions(runContext);
         var refused = extensions.stream()
             .filter(extension -> extension == null || !allowed.contains(extension.trim().toLowerCase(Locale.ROOT)))
@@ -113,7 +113,7 @@ final class DuckDbConnectionSetup {
         );
     }
 
-    static Set<String> allowedExtensions(RunContext runContext) {
+    private static Set<String> allowedExtensions(RunContext runContext) {
         var allowed = new LinkedHashSet<>(bundledExtensionNames());
         Optional<List<String>> configured = runContext.pluginConfiguration(ALLOWED_COMMUNITY_EXTENSIONS_KEY);
         for (var entry : configured.orElse(List.of())) {
@@ -125,7 +125,7 @@ final class DuckDbConnectionSetup {
     }
 
     // The default extensions are always bundled; listing them too keeps them usable when the build metadata is missing.
-    static Set<String> bundledExtensionNames() {
+    private static Set<String> bundledExtensionNames() {
         var names = new LinkedHashSet<>(DuckDbQueryInterface.DEFAULT_COMMUNITY_EXTENSIONS);
         for (var name : BUNDLED_EXTENSION_PROPERTIES.getProperty("bundled.extensions", "").split(",")) {
             if (!name.isBlank()) {

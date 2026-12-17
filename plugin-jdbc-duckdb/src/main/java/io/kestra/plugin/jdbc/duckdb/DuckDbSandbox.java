@@ -104,7 +104,7 @@ final class DuckDbSandbox {
     }
 
     // Only literal text counts: column names and comments must not trigger a network install.
-    static Set<String> extensionsNeeded(String sql, DuckDbSettingStatements.Hoisted hoisted) {
+    private static Set<String> extensionsNeeded(String sql, DuckDbSettingStatements.Hoisted hoisted) {
         var extensions = new LinkedHashSet<>(DuckDbExtensionStatements.requested(sql));
         for (var name : hoisted.names()) {
             if (name.startsWith("azure_")) {

@@ -15,7 +15,7 @@ import java.util.Set;
  * any other statement is left unchanged and DuckDB decides.
  */
 final class DuckDbExtensionStatements {
-    static final Set<String> CORE_EXTENSIONS = Set.of("httpfs", "azure", "aws", "json", "parquet", "icu");
+    static final Set<String> CORE_EXTENSIONS = Set.of("httpfs", "azure", "aws", "json", "parquet", "icu", "legacy_parser");
 
     private DuckDbExtensionStatements() {
     }
@@ -50,22 +50,27 @@ final class DuckDbExtensionStatements {
             if (!install && !tokens.get(verb).isWord("load")) {
                 continue;
             }
-            if (verb + 1 >= tokens.size() || tokens.get(verb + 1).type() != TokenType.WORD) {
+            var nameIndex = verb + 1;
+            // "INSTALL AND LOAD x" is DuckDB's combined form.
+            if (install && nameIndex + 1 < tokens.size() && tokens.get(nameIndex).isWord("and") && tokens.get(nameIndex + 1).isWord("load")) {
+                nameIndex += 2;
+            }
+            if (nameIndex >= tokens.size() || tokens.get(nameIndex).type() != TokenType.WORD) {
                 continue;
             }
-            var name = tokens.get(verb + 1).lower();
+            var name = tokens.get(nameIndex).lower();
             if (!CORE_EXTENSIONS.contains(name)) {
                 continue;
             }
 
-            var last = verb + 1;
-            if (verb + 2 < tokens.size() && tokens.get(verb + 2).isWord("from")) {
-                var repository = verb + 3 < tokens.size() ? tokens.get(verb + 3) : null;
+            var last = nameIndex;
+            if (nameIndex + 1 < tokens.size() && tokens.get(nameIndex + 1).isWord("from")) {
+                var repository = nameIndex + 2 < tokens.size() ? tokens.get(nameIndex + 2) : null;
                 if (!install || repository == null || !repository.text().equalsIgnoreCase("core")
                     || (repository.type() != TokenType.WORD && repository.type() != TokenType.STRING)) {
                     continue;
                 }
-                last = verb + 3;
+                last = nameIndex + 2;
             }
             if (last + 1 < tokens.size()) {
                 continue;

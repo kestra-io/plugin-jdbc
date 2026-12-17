@@ -385,7 +385,7 @@ public class Query extends AbstractJdbcQuery implements DuckDbQueryInterface {
 
         // we transform filename column to show relative paths if filename parameter is used
         if (sql.toLowerCase().matches(".*filename\\s*=\\s*(true|1).*")) {
-            String escapedWorkingDir = sandboxRoot.toString().replace("\\", "\\\\").replace("/", "\\/");
+            var escapedWorkingDir = sandboxRoot.toString().replace("\\", "\\\\").replace("/", "\\/");
             sql = "SELECT * REPLACE(regexp_replace(filename, '^" + escapedWorkingDir + "/', '') AS filename) FROM (" +
                 sql.replaceAll(";\\s*$", "") + ")";
         }

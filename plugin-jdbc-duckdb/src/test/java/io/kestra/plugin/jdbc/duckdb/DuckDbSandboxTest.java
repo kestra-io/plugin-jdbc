@@ -28,11 +28,13 @@ import java.util.function.Function;
 
 import static io.kestra.core.models.tasks.common.FetchType.FETCH;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.arrayContaining;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -161,7 +163,7 @@ class DuckDbSandboxTest {
 
         var e = assertThrows(
             IllegalArgumentException.class,
-            () -> DuckDbConnectionSetup.assertExtensionsAllowed(runContext, List.of("first_extension", "ION", "second_extension"))
+            () -> run(Kind.QUERY, runContext, "SELECT 1 AS value", List.of("first_extension", "ION", "second_extension"))
         );
 
         assertThat(e.getMessage(), containsString("extensions 'first_extension', 'second_extension' are not allowed"));
@@ -169,11 +171,36 @@ class DuckDbSandboxTest {
     }
 
     @Test
-    void bundledExtensionsAreAllowedByDefault() {
-        var allowed = DuckDbConnectionSetup.allowedExtensions(runContextFactory.of(Map.of()));
+    void bundledExtensionsAreAllowedByDefault() throws Exception {
+        run(Kind.QUERY, runContextFactory.of(Map.of()), "SELECT 1 AS value", DuckDbQueryInterface.DEFAULT_COMMUNITY_EXTENSIONS);
 
-        assertThat(allowed.containsAll(DuckDbQueryInterface.DEFAULT_COMMUNITY_EXTENSIONS), is(true));
-        assertThat(allowed.contains("lua"), is(false));
+        var e = assertThrows(Exception.class, () -> run(Kind.QUERY, runContextFactory.of(Map.of()), "SELECT 1 AS value", List.of("lua")));
+        assertThat(e.getMessage(), containsString("'lua' is not allowed"));
+    }
+
+    // http_timeout is registered by the httpfs extension, so it only exists once that extension is loaded.
+    private Object httpOptionCount(String setting) throws Exception {
+        var output = Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .fetchType(Property.ofValue(FETCH))
+            .sql(Property.ofValue(setting + " SELECT count(*)::INTEGER AS n FROM duckdb_settings() WHERE name = 'http_timeout';"))
+            .build().run(runContextFactory.of(Map.of()));
+        return output.getOutputs().getLast().getRows().getFirst().get("n");
+    }
+
+    @Test
+    void localSettingsDoNotLoadRemoteExtensions() throws Exception {
+        assertThat(httpOptionCount("SET threads = 2;"), is(0));
+    }
+
+    @Test
+    void remoteSettingsLoadTheirExtension() throws Exception {
+        try {
+            assertThat(httpOptionCount("SET s3_region = 'eu-west-1';"), is(1));
+        } catch (Exception e) {
+            assumeTrue(!String.valueOf(e.getMessage()).contains("s3_region"), "httpfs is not available offline: " + e.getMessage());
+            throw e;
+        }
     }
 
     @Test
@@ -563,6 +590,60 @@ class DuckDbSandboxTest {
             assumeTrue(!String.valueOf(e.getMessage()).contains("httpfs"), "httpfs is not available offline: " + e.getMessage());
             throw e;
         }
+    }
+
+    @Test
+    void installAndLoadLegacyParserThenEnablingItWorks() throws Exception {
+        var output = Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .fetchType(Property.ofValue(FETCH))
+            .sql(Property.ofValue("INSTALL AND LOAD legacy_parser;\nSET enable_legacy_parser = true;\nSELECT 1 AS ok;"))
+            .build();
+        try {
+            var result = output.run(runContextFactory.of(Map.of()));
+            assertThat(result.getOutputs().getLast().getRows().getFirst().get("ok"), is(1));
+        } catch (Exception e) {
+            assumeTrue(!String.valueOf(e.getMessage()).contains("legacy_parser"), "legacy_parser is not available offline: " + e.getMessage());
+            throw e;
+        }
+    }
+
+    @Test
+    void singleArrowLambdasWorkOnceTheSyntaxIsEnabled() throws Exception {
+        var output = Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .fetchType(Property.ofValue(FETCH))
+            .sql(Property.ofValue("SET lambda_syntax = 'enable_single_arrow';\nSELECT list_transform([1, 2], x -> x + 1) AS r;"))
+            .build().run(runContextFactory.of(Map.of()));
+
+        assertThat((Object[]) output.getOutputs().getLast().getRows().getFirst().get("r"), arrayContaining(2, 3));
+    }
+
+    @Test
+    void divisionByZeroReturnsNullWhenErrorsAreDisabled() throws Exception {
+        var output = Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .fetchType(Property.ofValue(FETCH))
+            .sql(Property.ofValue("SET error_on_division_by_zero = false;\nSELECT 1 // 0 AS q, 1 % 0 AS m;"))
+            .build().run(runContextFactory.of(Map.of()));
+
+        var row = output.getOutputs().getLast().getRows().getFirst();
+        assertThat(row.get("q"), nullValue());
+        assertThat(row.get("m"), nullValue());
+    }
+
+    @Test
+    void queriesRefusesInMemoryUrlWithAFix() {
+        var queries = Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .url(Property.ofValue("jdbc:duckdb::memory:"))
+            .sql(Property.ofValue("SELECT 1;"))
+            .build();
+
+        var e = assertThrows(IllegalArgumentException.class, () -> queries.run(runContextFactory.of(Map.of())));
+
+        assertThat(e.getMessage(), containsString("jdbc:duckdb:my.db"));
+        assertThat(e.getMessage(), containsString("in-memory and MotherDuck URLs are not supported"));
     }
 
     @Test

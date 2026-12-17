@@ -20,7 +20,7 @@ final class DuckDbSettingStatements {
         "threads", "worker_threads", "memory_limit", "max_memory", "timezone", "calendar", "preserve_insertion_order",
         "default_order", "default_null_order", "errors_as_json", "arrow_large_buffer_size", "enable_progress_bar",
         "max_expression_depth", "ordered_aggregate_threshold", "partitioned_write_flush_threshold", "binary_as_string",
-        "checkpoint_threshold"
+        "checkpoint_threshold", "lambda_syntax", "error_on_division_by_zero", "enable_legacy_parser"
     );
     private static final List<String> SETTING_PREFIXES = List.of("s3_", "http_", "azure_", "hf_");
     // Settings that name a file or a directory can reach the host file system, so they are never hoisted.

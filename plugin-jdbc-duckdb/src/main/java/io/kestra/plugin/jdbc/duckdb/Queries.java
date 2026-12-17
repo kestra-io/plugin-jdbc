@@ -259,7 +259,8 @@ public class Queries extends AbstractJdbcQueries implements DuckDbQueryInterface
 
                 this.url = Property.ofValue(builder.build().toString());
             } else {
-                throw new IllegalArgumentException("The database file path is not valid (Queries needs a local database file path)");
+                throw new IllegalArgumentException("The database URL '" + rUrl + "' is not supported by Queries. Use `jdbc:duckdb:` (temporary database) or a local "
+                        + "database file path such as `jdbc:duckdb:my.db`; in-memory and MotherDuck URLs are not supported here.");
             }
         } else if (DEFAULT_URL.equals(rUrl) && this.databaseFile != null) {
             additionalVars.put("dbFilePath", databaseFile.toAbsolutePath());
