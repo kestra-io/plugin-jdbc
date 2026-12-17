@@ -23,6 +23,7 @@ import java.io.FileInputStream;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
@@ -143,6 +144,7 @@ class DuckDbQueriesTest {
         RunContext runContext = runContextFactory.of(ImmutableMap.of());
 
         URL resource = DuckDbQueriesTest.class.getClassLoader().getResource("db/duck.db");
+        DuckDbTestUtils.allowing(runContext, Path.of(Objects.requireNonNull(resource).getPath()).getParent());
 
         Queries task = Queries.builder()
             .fetchType(Property.ofValue(FETCH))
@@ -191,6 +193,7 @@ class DuckDbQueriesTest {
             )
         );
         RunContext runContext = runContextFactory.of(ImmutableMap.of());
+        DuckDbTestUtils.allowing(runContext, Path.of("/tmp"));
 
         Queries.QueriesBuilder<?, ?> builder = Queries.builder()
             .timeZoneId(Property.ofValue("Europe/Paris"))

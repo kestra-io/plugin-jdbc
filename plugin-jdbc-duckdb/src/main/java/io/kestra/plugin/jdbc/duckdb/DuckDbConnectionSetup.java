@@ -38,8 +38,8 @@ final class DuckDbConnectionSetup {
         }
     }
 
-    static void configureConnectionProperties(Properties properties, Path workingDirectory) throws IOException {
-        var base = workingDirectory.resolve(".duckdb_extensions");
+    static void configureConnectionProperties(Properties properties, Path pluginDirectory) throws IOException {
+        var base = pluginDirectory.resolve(".duckdb_extensions");
         // Repository definitions can only be relocated at connection startup.
         properties.putIfAbsent("extension_repository_directory", Files.createDirectories(base.resolve("repositories")).toString());
     }
@@ -47,13 +47,10 @@ final class DuckDbConnectionSetup {
     static void configureSession(
         RunContext runContext,
         Connection connection,
-        String workingDirectory,
+        Path pluginDirectory,
+        String renderedSql,
         Property<List<String>> communityExtensions
     ) throws Exception {
-        if (workingDirectory != null) {
-            execute(connection, "SET file_search_path='" + escapeSqlLiteral(workingDirectory) + "';");
-        }
-
         for (String extension : renderExtensions(runContext, communityExtensions)) {
             if (!EXTENSION_NAME.matcher(extension).matches()) {
                 runContext.logger().warn(
@@ -64,7 +61,7 @@ final class DuckDbConnectionSetup {
             }
 
             try {
-                if (!tryLoadBundledExtension(runContext, connection, extension)) {
+                if (!tryLoadBundledExtension(runContext, connection, pluginDirectory, extension)) {
                     // Reuse DuckDB's worker cache for community and autoloaded extensions.
                     execute(connection, "INSTALL " + extension + " FROM community;");
                     execute(connection, "LOAD " + extension + ";");
@@ -73,6 +70,8 @@ final class DuckDbConnectionSetup {
                 logExtensionWarning(runContext.logger(), extension, e);
             }
         }
+
+        DuckDbSandbox.apply(runContext, connection, pluginDirectory, renderedSql);
     }
 
     private static List<String> renderExtensions(RunContext runContext, Property<List<String>> communityExtensions)
@@ -94,6 +93,7 @@ final class DuckDbConnectionSetup {
     private static boolean tryLoadBundledExtension(
         RunContext runContext,
         Connection connection,
+        Path pluginDirectory,
         String extension
     ) {
         var platform = bundledPlatform();
@@ -102,7 +102,7 @@ final class DuckDbConnectionSetup {
         }
 
         try {
-            if (!loadBundledExtension(connection, runContext.workingDir().path(), extension, platform)) {
+            if (!loadBundledExtension(connection, pluginDirectory, extension, platform)) {
                 runContext.logger().debug(
                     "Bundled DuckDB extension '{}' is not available for platform '{}'; falling back to community install.",
                     extension,
@@ -128,7 +128,7 @@ final class DuckDbConnectionSetup {
     }
 
     // Separate the signed bundled loader from the best-effort online fallback.
-    static boolean loadBundledExtension(Connection connection, Path workingDirectory, String extension, String platform)
+    static boolean loadBundledExtension(Connection connection, Path pluginDirectory, String extension, String platform)
         throws IOException, SQLException {
         if (!EXTENSION_NAME.matcher(extension).matches()) {
             throw new IllegalArgumentException("Invalid DuckDB extension name: " + extension);
@@ -137,7 +137,7 @@ final class DuckDbConnectionSetup {
             if (input == null) {
                 return false;
             }
-            var repository = workingDirectory.resolve(".duckdb_extensions").resolve("bundled");
+            var repository = pluginDirectory.resolve(".duckdb_extensions").resolve("bundled");
             var extensionDirectory = repository.resolve(bundledDuckDbVersion()).resolve(platform);
             Files.createDirectories(extensionDirectory);
             Files.copy(input, extensionDirectory.resolve(extension + ".duckdb_extension"), StandardCopyOption.REPLACE_EXISTING);
@@ -150,7 +150,7 @@ final class DuckDbConnectionSetup {
                 result.next();
                 previousCache = result.getString(1);
             }
-            var bundledCache = workingDirectory.resolve(".duckdb_extensions").resolve("installed");
+            var bundledCache = pluginDirectory.resolve(".duckdb_extensions").resolve("installed");
             // Keep task-specific repository origins out of the shared worker cache.
             execute(connection, "SET allow_extension_repositories = 'allowed';");
             try {

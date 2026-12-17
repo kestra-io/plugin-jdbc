@@ -61,6 +61,7 @@ class DuckDbTest {
         RunContext runContext = runContextFactory.of(ImmutableMap.of());
 
         URL resource = DuckDbTest.class.getClassLoader().getResource("db/duck.db");
+        DuckDbTestUtils.allowing(runContext, Path.of(Objects.requireNonNull(resource).getPath()).getParent());
 
         Query task = Query.builder()
             .fetchType(Property.ofValue(FETCH_ONE))
@@ -99,6 +100,7 @@ class DuckDbTest {
         RunContext runContext = runContextFactory.of(ImmutableMap.of());
 
         URL resource = DuckDbTest.class.getClassLoader().getResource("db/duck.db");
+        DuckDbTestUtils.allowing(runContext, Path.of(Objects.requireNonNull(resource).getPath()).getParent());
 
         Query task = Query.builder()
             .fetchType(Property.ofValue(FETCH_ONE))
@@ -276,6 +278,7 @@ class DuckDbTest {
         RunContext runContext = runContextFactory.of(ImmutableMap.of());
 
         URL resource = DuckDbTest.class.getClassLoader().getResource("db/duck.db");
+        DuckDbTestUtils.allowing(runContext, Path.of(Objects.requireNonNull(resource).getPath()).getParent());
 
         Query task = Query.builder()
             .fetchType(Property.ofValue(FETCH_ONE))
@@ -794,6 +797,7 @@ class DuckDbTest {
         try {
             Path outsideDb = outsideDir.resolve("custom.db");
             Files.writeString(outsideDir.resolve("outside_file.txt"), "hello");
+            DuckDbTestUtils.allowing(runContext, outsideDir.toRealPath());
 
             Query task = Query.builder()
                 .url(Property.ofValue("jdbc:duckdb:" + outsideDb.toAbsolutePath()))
