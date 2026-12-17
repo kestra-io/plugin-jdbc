@@ -647,6 +647,20 @@ class DuckDbSandboxTest {
     }
 
     @Test
+    void queriesRefusalDoesNotEchoTheMotherDuckToken() {
+        var queries = Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .url(Property.ofValue("jdbc:duckdb:md:my_db?motherduck_token=token-must-stay-private"))
+            .sql(Property.ofValue("SELECT 1;"))
+            .build();
+
+        var e = assertThrows(IllegalArgumentException.class, () -> queries.run(runContextFactory.of(Map.of())));
+
+        assertThat(e.getMessage(), containsString("in-memory and MotherDuck URLs are not supported"));
+        assertThat(e.getMessage(), not(containsString("token-must-stay-private")));
+    }
+
+    @Test
     void installInsideALiteralIsUntouched() throws Exception {
         var output = Query.builder()
             .id(IdUtils.create()).type(Query.class.getName())
