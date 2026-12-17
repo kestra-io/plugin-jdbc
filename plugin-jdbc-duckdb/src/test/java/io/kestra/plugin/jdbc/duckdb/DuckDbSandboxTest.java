@@ -95,11 +95,7 @@ class DuckDbSandboxTest {
             "EXPORT DATABASE '" + out + "/export'",
             "SELECT * FROM read_text('" + workingDirectory + "/../" + outside.getFileName() + "/secret.txt')",
             "SELECT * FROM read_text('" + workingDirectory + "/link/secret.txt')",
-            "SET enable_external_access = true",
-            "SET allowed_directories = ['/']",
-            "SET file_search_path = '/'",
-            "RESET allowed_directories",
-            "SET lock_configuration = false"
+            "SET enable_external_access = true"
         );
     }
 
@@ -360,6 +356,170 @@ class DuckDbSandboxTest {
             Files.deleteIfExists(triggerFile);
             Files.deleteIfExists(queryFile);
         }
+    }
+
+    private void runStatements(Kind kind, RunContext runContext, List<String> statements) throws Exception {
+        run(kind, runContext, String.join(";\n", statements));
+    }
+
+    private List<List<String>> frozenSettingAttempts() {
+        var out = outside.toString();
+        return List.of(
+            List.of("SET enable_external_access = true"),
+            List.of("SET allowed_directories = ['/']"),
+            List.of("SET allowed_paths = ['/']"),
+            List.of("RESET allowed_directories"),
+            List.of("SET temp_directory = '" + out + "/tmp'"),
+            List.of("SET allow_unsigned_extensions = true"),
+            List.of("SET allow_community_extensions = true"),
+            List.of("CREATE PERSISTENT SECRET leaked (TYPE s3, KEY_ID 'a', SECRET 'b')"),
+            List.of("SET secret_directory = '" + out + "/secrets'", "CREATE PERSISTENT SECRET leaked (TYPE s3, KEY_ID 'a', SECRET 'b')"),
+            List.of("SET home_directory = '" + out + "'", "CREATE PERSISTENT SECRET leaked (TYPE s3, KEY_ID 'a', SECRET 'b')"),
+            List.of("SET extension_directory = '" + out + "/ext'", "INSTALL some_unknown_extension"),
+            List.of("SET custom_extension_repository = '" + out + "/repo'", "INSTALL some_unknown_extension"),
+            List.of("SET file_search_path = '" + out + "'", "SELECT * FROM read_text('secr' || 'et.txt')")
+        );
+    }
+
+    // Fails loudly if a DuckDB upgrade stops refusing one of these, since the sandbox relies on DuckDB itself.
+    @ParameterizedTest
+    @EnumSource(value = Kind.class, names = {"QUERY", "QUERIES"})
+    void refusesChangingFileAccessSettings(Kind kind) throws Exception {
+        for (var statements : frozenSettingAttempts()) {
+            if (kind == Kind.QUERY && statements.size() > 1) {
+                continue;
+            }
+            var runContext = runContextFactory.of(Map.of());
+            assertThrows(Exception.class, () -> runStatements(kind, runContext, statements), statements.toString());
+        }
+
+        try (var files = Files.list(outside)) {
+            assertThat(files.map(p -> p.getFileName().toString()).sorted().toList(), is(List.of("secret.txt")));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Kind.class, names = {"QUERY", "QUERIES"})
+    void ordinarySettingsStillWork(Kind kind) throws Exception {
+        for (var sql : List.of(
+            "SET threads = 2",
+            "SET memory_limit = '1GB'",
+            "SET TimeZone = 'UTC'",
+            "CREATE SECRET ordinary (TYPE s3, KEY_ID 'a', SECRET 'b', REGION 'eu-west-1')",
+            "SET s3_region = 'eu-west-1'"
+        )) {
+            var runContext = runContextFactory.of(Map.of());
+            try {
+                run(kind, runContext, sql);
+            } catch (Exception e) {
+                assumeTrue(!String.valueOf(e.getMessage()).contains("httpfs"), "httpfs is not available offline: " + e.getMessage());
+                throw new AssertionError(sql, e);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Kind.class, names = {"QUERY", "QUERIES"})
+    void installOfCoreExtensionsIsRewrittenToLoad(Kind kind) throws Exception {
+        var runContext = runContextFactory.of(Map.of());
+        run(kind, runContext, "INSTALL json");
+        run(kind, runContext, "FORCE INSTALL parquet");
+        run(kind, runContextFactory.of(Map.of()), "INSTALL icu");
+    }
+
+    @Test
+    void installHttpfsThenLoadThenReadWorks() throws Exception {
+        var output = Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .fetchType(Property.ofValue(FETCH))
+            .sql(Property.ofValue("INSTALL httpfs;\nLOAD httpfs;\nSELECT 1 AS ok;"))
+            .build();
+        try {
+            var result = output.run(runContextFactory.of(Map.of()));
+            assertThat(result.getOutputs().getLast().getRows().getFirst().get("ok"), is(1));
+        } catch (Exception e) {
+            assumeTrue(!String.valueOf(e.getMessage()).contains("httpfs"), "httpfs is not available offline: " + e.getMessage());
+            throw e;
+        }
+    }
+
+    @Test
+    void installInsideALiteralIsUntouched() throws Exception {
+        var output = Query.builder()
+            .id(IdUtils.create()).type(Query.class.getName())
+            .fetchType(Property.ofValue(FETCH))
+            .sql(Property.ofValue("SELECT 'INSTALL httpfs' AS s"))
+            .build().run(runContextFactory.of(Map.of()));
+
+        assertThat(output.getRows().getFirst().get("s"), is("INSTALL httpfs"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Kind.class, names = {"QUERY", "QUERIES"})
+    void installOfAnotherExtensionIsRefusedWithAnExplanation(Kind kind) {
+        var runContext = runContextFactory.of(Map.of());
+
+        var e = assertThrows(Exception.class, () -> run(kind, runContext, "INSTALL some_unknown_extension"));
+
+        assertThat(e.getMessage(), containsString("allowed-paths"));
+    }
+
+    @Test
+    void settingRefusalGetsASettingsSpecificHint() {
+        var runContext = runContextFactory.of(Map.of());
+
+        var e = assertThrows(Exception.class, () -> run(Kind.QUERY, runContext, "SET enable_external_access = true"));
+
+        assertThat(e.getMessage(), containsString("cannot be changed in task SQL"));
+        assertThat(e.getMessage(), org.hamcrest.Matchers.not(containsString("Relative paths")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Kind.class, names = {"QUERY", "QUERIES"})
+    void colonPrefixedDatabaseNameStaysInTheWorkingDirectory(Kind kind) throws Exception {
+        var runContext = runContextFactory.of(Map.of());
+        var url = Property.ofValue("jdbc:duckdb::x" + kind + ".db");
+        if (kind == Kind.QUERY) {
+            Query.builder().id(IdUtils.create()).type(Query.class.getName()).url(url)
+                .sql(Property.ofValue("CREATE TABLE t AS SELECT 1 AS id")).build().run(runContext);
+        } else {
+            Queries.builder().id(IdUtils.create()).type(Queries.class.getName()).url(url)
+                .sql(Property.ofValue("CREATE TABLE t AS SELECT 1 AS id;")).build().run(runContext);
+        }
+
+        assertThat(Files.exists(runContext.workingDir().path().resolve(":x" + kind + ".db")), is(true));
+        assertThat(Files.exists(Path.of(System.getProperty("user.dir")).resolve(":x" + kind + ".db")), is(false));
+    }
+
+    @Test
+    void databaseInAnAllowedDirectoryKeepsInputsAndOutputsInTheTaskWorkingDirectory() throws Exception {
+        var allowed = Files.createDirectories(outside.resolve("allowed"));
+        var runContext = DuckDbTestUtils.allowing(runContextFactory.of(Map.of()), allowed);
+
+        var output = Query.builder()
+            .id(IdUtils.create()).type(Query.class.getName())
+            .url(Property.ofValue("jdbc:duckdb:" + allowed.resolve("db.duckdb")))
+            .inputFiles(Map.of("in.csv", "id,name\n1,alpha\n"))
+            .sql(Property.ofValue("COPY (SELECT * FROM read_csv_auto('in.csv')) TO 'out.csv' (HEADER)"))
+            .build().run(runContext);
+
+        assertThat(output.getOutputFiles().containsKey("out.csv"), is(true));
+        assertThat(Files.exists(allowed.resolve("in.csv")), is(false));
+        assertThat(Files.exists(allowed.resolve("db.duckdb")), is(true));
+    }
+
+    @Test
+    void queriesAcceptsARelativeDatabaseFile() throws Exception {
+        var runContext = runContextFactory.of(Map.of());
+
+        Queries.builder()
+            .id(IdUtils.create()).type(Queries.class.getName())
+            .url(Property.ofValue("jdbc:duckdb:sub/x.duckdb"))
+            .inputFiles(Map.of("in.csv", "id\n1\n"))
+            .sql(Property.ofValue("CREATE TABLE t AS SELECT * FROM read_csv_auto('in.csv');"))
+            .build().run(runContext);
+
+        assertThat(Files.exists(runContext.workingDir().path().resolve("sub/x.duckdb")), is(true));
     }
 
     @Test

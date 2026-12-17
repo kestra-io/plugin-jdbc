@@ -48,7 +48,7 @@ final class DuckDbConnectionSetup {
         RunContext runContext,
         Connection connection,
         Path pluginDirectory,
-        String renderedSql,
+        String rSql,
         Property<List<String>> communityExtensions
     ) throws Exception {
         for (String extension : renderExtensions(runContext, communityExtensions)) {
@@ -71,7 +71,7 @@ final class DuckDbConnectionSetup {
             }
         }
 
-        DuckDbSandbox.apply(runContext, connection, pluginDirectory, renderedSql);
+        DuckDbSandbox.apply(runContext, connection, pluginDirectory, rSql);
     }
 
     private static List<String> renderExtensions(RunContext runContext, Property<List<String>> communityExtensions)

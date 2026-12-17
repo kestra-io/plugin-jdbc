@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Confines DuckDB file access to the task working directory, using DuckDB's own file-system restrictions.
@@ -36,6 +37,20 @@ final class DuckDbSandbox {
     );
     // Startup options a flow may set in the JDBC URL; anything else could weaken the sandbox before it is applied.
     private static final Set<String> ALLOWED_URL_OPTIONS = Set.of("motherduck_token");
+
+    private static final Pattern HTTPFS_FEATURES = Pattern.compile(
+        "\\b(?:s3|http|hf|gcs|r2)_[a-z_]+|\\bcreate\\s+(?:or\\s+replace\\s+)?(?:persistent\\s+|temporary\\s+)?secret\\b",
+        Pattern.CASE_INSENSITIVE
+    );
+
+    private static final List<String> FILE_REFUSALS = List.of(
+        "file system operations are disabled by configuration", "Cannot access file", "Cannot access directory"
+    );
+    private static final List<String> SETTING_REFUSALS = List.of(
+        "while database is running", "when enable_external_access is disabled", "has been disabled"
+    );
+    private static final String SETTINGS_HINT = "File-access settings cannot be changed in task SQL. "
+        + "Ask an administrator to list the directory in the `allowed-paths` plugin configuration.";
 
     private static final String HINT = "Only the task working directory and the directories an administrator lists in the "
         + "`allowed-paths` plugin configuration are accessible to DuckDB. Relative paths written as plain literals in file "
@@ -62,14 +77,14 @@ final class DuckDbSandbox {
         }
     }
 
-    static void apply(RunContext runContext, Connection connection, Path pluginDirectory, String renderedSql) throws Exception {
+    static void apply(RunContext runContext, Connection connection, Path pluginDirectory, String rSql) throws Exception {
         var workingDirectory = runContext.workingDir().path().toRealPath();
         var allowed = new LinkedHashSet<String>();
         allowed.add(directoryPrefix(workingDirectory));
         allowed.add(directoryPrefix(pluginDirectory));
         adminAllowedPaths(runContext).forEach(path -> allowed.add(directoryPrefix(path)));
 
-        prepareRemoteAccess(runContext, connection, pluginDirectory, renderedSql);
+        prepareExtensions(runContext, connection, pluginDirectory, rSql);
         allowed.addAll(REMOTE_PREFIXES);
 
         var tempDirectory = Files.createDirectories(pluginDirectory.resolve("tmp"));
@@ -79,7 +94,6 @@ final class DuckDbSandbox {
         execute(connection, "SET autoload_known_extensions = false");
         execute(connection, "SET allowed_directories = [" + String.join(", ", allowed.stream().map(DuckDbSandbox::literal).toList()) + "]");
         execute(connection, "SET enable_external_access = false");
-        execute(connection, "SET lock_configuration = true");
     }
 
     static boolean referencesRemote(String sql) {
@@ -90,17 +104,25 @@ final class DuckDbSandbox {
         return REMOTE_PREFIXES.stream().anyMatch(lower::contains);
     }
 
-    private static void prepareRemoteAccess(RunContext runContext, Connection connection, Path pluginDirectory, String sql) {
-        if (!referencesRemote(sql)) {
+    // Settings and secret types registered by httpfs only exist once it is loaded, and autoload is off after the sandbox.
+    private static boolean needsHttpfs(String sql) {
+        return referencesRemote(sql) || HTTPFS_FEATURES.matcher(sql).find();
+    }
+
+    private static void prepareExtensions(RunContext runContext, Connection connection, Path pluginDirectory, String sql) {
+        if (sql == null) {
             return;
         }
         var lower = sql.toLowerCase(Locale.ROOT);
-        var extensions = new ArrayList<String>();
-        extensions.add("httpfs");
+        var extensions = new LinkedHashSet<>(DuckDbExtensionStatements.requested(sql));
+        if (needsHttpfs(sql)) {
+            extensions.add("httpfs");
+        }
         if (AZURE_SCHEMES.stream().anyMatch(lower::contains)) {
             extensions.add("azure");
         }
 
+        var httpfsLoaded = false;
         for (var extension : extensions) {
             try {
                 try {
@@ -109,13 +131,18 @@ final class DuckDbSandbox {
                     execute(connection, "INSTALL " + extension);
                     execute(connection, "LOAD " + extension);
                 }
+                httpfsLoaded = httpfsLoaded || extension.equals("httpfs");
             } catch (SQLException e) {
-                runContext.logger().warn("Unable to load the DuckDB '{}' extension, remote reads will fail: {}", extension, e.getMessage());
-                return;
+                runContext.logger().warn("Unable to load the DuckDB '{}' extension: {}", extension, e.getMessage());
             }
         }
+        if (httpfsLoaded) {
+            copyCaBundle(runContext, connection, pluginDirectory);
+        }
+    }
 
-        // The CA bundle is copied so that no system path has to be added to the allowed directories.
+    // The CA bundle is copied so that no system path has to be added to the allowed directories.
+    private static void copyCaBundle(RunContext runContext, Connection connection, Path pluginDirectory) {
         for (var candidate : CA_BUNDLE_CANDIDATES) {
             var source = Path.of(candidate);
             if (!Files.isReadable(source)) {
@@ -177,7 +204,7 @@ final class DuckDbSandbox {
         }
 
         var location = parts[0];
-        if (location.isEmpty() || location.startsWith(":") || location.startsWith("md:") || location.startsWith("motherduck:")) {
+        if (location.isEmpty() || location.startsWith(":memory:") || location.startsWith("md:") || location.startsWith("motherduck:")) {
             return Optional.empty();
         }
 
@@ -216,15 +243,22 @@ final class DuckDbSandbox {
     }
 
     /**
-     * Adds the explanation users need when DuckDB refuses a path.
+     * Adds the explanation users need when DuckDB refuses a path or a frozen setting.
      */
     static Exception explain(Exception e) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
             var message = cause.getMessage();
-            if (cause instanceof SQLException && message != null && (message.contains("file system operations are disabled by configuration")
-                || message.contains("configuration has been locked")
-                || message.contains("unsuccessful or closed pending query result"))) {
-                return new SQLException(message + "\n" + HINT, ((SQLException) cause).getSQLState(), e);
+            if (!(cause instanceof SQLException sqlException) || message == null) {
+                continue;
+            }
+            if (FILE_REFUSALS.stream().anyMatch(message::contains)) {
+                return new SQLException(message + "\n" + HINT, sqlException.getSQLState(), e);
+            }
+            if (SETTING_REFUSALS.stream().anyMatch(message::contains)) {
+                return new SQLException(message + "\n" + SETTINGS_HINT, sqlException.getSQLState(), e);
+            }
+            if (message.contains("unsuccessful or closed pending query result")) {
+                return new SQLException(message + "\nIf this query accesses files, " + HINT, sqlException.getSQLState(), e);
             }
         }
         return e;

@@ -193,7 +193,12 @@ public class Queries extends AbstractJdbcQueries implements DuckDbQueryInterface
     @Override
     @Schema(
         title = "The JDBC URL to connect to the database",
-        description = "The default value, `jdbc:duckdb:`, will use a local in-memory database. \nSet this property when connecting to a persisted database instance, for example `jdbc:duckdb:md:my_database?motherduck_token=<my_token>` to connect to [MotherDuck](https://motherduck.com/). \nA database file path must be inside the task working directory, or inside a directory listed in the `allowed-paths` plugin configuration (see the task description for the configuration). Connection options such as `;allow_unsigned_extensions=true` are not accepted.",
+        description = """
+            The default value, `jdbc:duckdb:`, will use a local in-memory database.
+            Set this property when connecting to a persisted database instance, for example `jdbc:duckdb:md:my_database?motherduck_token=<my_token>` to connect to [MotherDuck](https://motherduck.com/).
+            A database file path must be inside the task working directory (a relative path is created there), or inside a directory listed in the `allowed-paths` plugin configuration (see the task description for the configuration). \
+            Connection options such as `;allow_unsigned_extensions=true` are not accepted.
+            """,
         defaultValue = DEFAULT_URL
     )
     @NotNull
@@ -226,7 +231,7 @@ public class Queries extends AbstractJdbcQueries implements DuckDbQueryInterface
     }
 
     private Output runConfined(RunContext runContext) throws Exception {
-        Path workingDirectory;
+        var workingDirectory = runContext.workingDir().path();
 
         Map<String, String> outputFiles = null;
 
@@ -234,15 +239,13 @@ public class Queries extends AbstractJdbcQueries implements DuckDbQueryInterface
         DuckDbConnectionSetup.warnIfMotherDuck(runContext, rUrl);
         var databasePath = DuckDbSandbox.validateUrl(runContext, rUrl, DEFAULT_URL);
         if (!DEFAULT_URL.equals(rUrl) && this.databaseFile == null) {
-            var filePath = rUrl.replace("jdbc:duckdb:", "");
-            if (databasePath.isPresent() && Path.of(filePath.split(";", -1)[0]).isAbsolute()) {
-                Path path = databasePath.get();
+            if (databasePath.isPresent()) {
+                var path = databasePath.get();
 
                 if (!Files.exists(path.getParent())) {
                     Files.createDirectory(path.getParent());
                 }
 
-                workingDirectory = path.getParent();
                 this.databaseFile = path;
 
                 additionalVars.put("dbFilePath", this.databaseFile.toAbsolutePath());
@@ -255,21 +258,16 @@ public class Queries extends AbstractJdbcQueries implements DuckDbQueryInterface
 
                 this.url = Property.ofValue(builder.build().toString());
             } else {
-                throw new IllegalArgumentException("The database file path is not valid (Path to database file must be absolute)");
+                throw new IllegalArgumentException("The database file path is not valid (Queries needs a local database file path)");
             }
         } else if (DEFAULT_URL.equals(rUrl) && this.databaseFile != null) {
-            workingDirectory = databaseFile.toAbsolutePath().getParent();
-
             additionalVars.put("dbFilePath", databaseFile.toAbsolutePath());
         } else {
             this.databaseFile = runContext.workingDir().createTempFile(".db");
             Files.delete(this.databaseFile);
-            workingDirectory = databaseFile.getParent();
         }
 
-        if (workingDirectory != null) {
-            additionalVars.put("workingDir", workingDirectory.toAbsolutePath().toString());
-        }
+        additionalVars.put("workingDir", workingDirectory.toAbsolutePath().toString());
 
         Map<String, String> finalInputFiles = null;
         if (this.inputFiles != null) {
@@ -308,7 +306,7 @@ public class Queries extends AbstractJdbcQueries implements DuckDbQueryInterface
         }
 
         var rSql = runContext.render(this.sql).as(String.class, this.additionalVars).orElseThrow();
-        rSql = DuckDbPathRewriter.rewrite(rSql, runContext.workingDir().path().toRealPath());
+        rSql = DuckDbExtensionStatements.rewrite(DuckDbPathRewriter.rewrite(rSql, runContext.workingDir().path().toRealPath()));
 
         var snapshot = DuckDbQueryUtils.takeSnapshot(runContext, workingDirectory, this.captureOutputFiles);
 
@@ -369,7 +367,7 @@ public class Queries extends AbstractJdbcQueries implements DuckDbQueryInterface
 
     @Override
     protected void beforeExecute(RunContext runContext, Connection connection) throws Exception {
-        var renderedSql = runContext.render(this.sql).as(String.class, this.additionalVars).orElseThrow();
-        DuckDbConnectionSetup.configureSession(runContext, connection, this.pluginDirectory, renderedSql, this.communityExtensions);
+        var rSql = runContext.render(this.sql).as(String.class, this.additionalVars).orElseThrow();
+        DuckDbConnectionSetup.configureSession(runContext, connection, this.pluginDirectory, rSql, this.communityExtensions);
     }
 }

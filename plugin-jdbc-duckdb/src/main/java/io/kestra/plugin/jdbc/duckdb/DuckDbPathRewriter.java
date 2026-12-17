@@ -8,7 +8,6 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -59,7 +58,7 @@ final class DuckDbPathRewriter {
             .filter(token -> token.type() != TokenType.COMMENT)
             .toList();
         var edits = new ArrayList<Edit>();
-        Deque<Frame> stack = new ArrayDeque<>();
+        var stack = new ArrayDeque<Frame>();
         String statementKind = null;
         var statementStringSeen = false;
 
