@@ -40,7 +40,8 @@ import java.util.Map;
 @Schema(
     title = "Execute a single SQL query against DuckDB",
     description = "Runs one SQL statement in DuckDB embedded analytical database. Supports reading from CSV, Parquet, and JSON files directly. Can work with in-memory databases or persistent database files. Supports parameterized queries, transactions with afterSQL, and all fetch modes. Can output the database file to internal storage."
-        + " File access is confined to the task working directory: relative paths in file functions and `COPY` resolve to the working directory, dynamically built paths must be absolute (for example `'{{ workingDir }}/file.csv'`), and an administrator can allow extra directories with the `allowed-paths` plugin configuration."
+        + " File access is confined to the task working directory: relative paths in file functions and `COPY` resolve to the working directory, dynamically built paths must be absolute (for example `'{{ workingDir }}/file.csv'`), and an administrator can allow extra directories.\n\n"
+        + DuckDbQueryInterface.ALLOWED_PATHS_NOTE
 )
 @Plugin(
     examples = {
@@ -261,7 +262,7 @@ public class Query extends AbstractJdbcQuery implements DuckDbQueryInterface {
     @Override
     @Schema(
         title = "The JDBC URL to connect to the database",
-        description = "The default value, `jdbc:duckdb:`, will use a local in-memory database. \nSet this property when connecting to a persisted database instance, for example `jdbc:duckdb:md:my_database?motherduck_token=<my_token>` to connect to [MotherDuck](https://motherduck.com/). \nA database file path must be inside the task working directory, or inside a directory listed in the `allowed-paths` plugin configuration. Connection options such as `;allow_unsigned_extensions=true` are not accepted.",
+        description = "The default value, `jdbc:duckdb:`, will use a local in-memory database. \nSet this property when connecting to a persisted database instance, for example `jdbc:duckdb:md:my_database?motherduck_token=<my_token>` to connect to [MotherDuck](https://motherduck.com/). \nA database file path must be inside the task working directory, or inside a directory listed in the `allowed-paths` plugin configuration (see the task description for the configuration). Connection options such as `;allow_unsigned_extensions=true` are not accepted.",
         defaultValue = DEFAULT_URL
     )
     @NotNull

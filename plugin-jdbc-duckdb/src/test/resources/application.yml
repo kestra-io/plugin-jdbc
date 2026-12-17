@@ -1,4 +1,14 @@
 kestra:
+  plugins:
+    configurations:
+      - type: io.kestra.plugin.jdbc.duckdb.Query
+        values:
+          allowed-paths:
+            - /tmp/kestra-duckdb-allowed-for-query
+      - type: io.kestra.plugin.jdbc.duckdb.Trigger
+        values:
+          allowed-paths:
+            - /tmp/kestra-duckdb-allowed-for-trigger
   repository:
     type: memory
   queue:

@@ -332,6 +332,37 @@ class DuckDbSandboxTest {
     }
 
     @Test
+    void triggerReadsAllowedPathsFromItsOwnTypeConfiguration() throws Exception {
+        var forTrigger = Files.createDirectories(Path.of("/tmp/kestra-duckdb-allowed-for-trigger"));
+        var forQuery = Files.createDirectories(Path.of("/tmp/kestra-duckdb-allowed-for-query"));
+        var triggerFile = forTrigger.resolve(IdUtils.create() + ".txt");
+        var queryFile = forQuery.resolve(IdUtils.create() + ".txt");
+        Files.writeString(triggerFile, "trigger");
+        Files.writeString(queryFile, "query");
+        try {
+            var flow = io.kestra.core.models.flows.Flow.builder().id(IdUtils.create()).namespace("company.team").revision(1).build();
+            var trigger = Trigger.builder()
+                .id(IdUtils.create()).type(Trigger.class.getName())
+                .fetchType(Property.ofValue(FETCH))
+                .sql(Property.ofValue("SELECT content FROM read_text('" + triggerFile + "')"))
+                .build();
+
+            var output = trigger.runQuery(runContextFactory.of(flow, trigger));
+            assertThat(output.getRows().getFirst().get("content"), is("trigger"));
+
+            var other = Trigger.builder()
+                .id(IdUtils.create()).type(Trigger.class.getName())
+                .fetchType(Property.ofValue(FETCH))
+                .sql(Property.ofValue("SELECT content FROM read_text('" + queryFile + "')"))
+                .build();
+            assertThrows(Exception.class, () -> other.runQuery(runContextFactory.of(flow, other)));
+        } finally {
+            Files.deleteIfExists(triggerFile);
+            Files.deleteIfExists(queryFile);
+        }
+    }
+
+    @Test
     void remoteFilesCanStillBeRead() throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/data.csv", exchange -> {
