@@ -3,6 +3,7 @@ package io.kestra.plugin.jdbc.duckdb;
 import com.sun.net.httpserver.HttpServer;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
+import io.kestra.core.runners.DuckDbPluginConfigurationSupport;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.utils.IdUtils;
@@ -65,21 +66,28 @@ class DuckDbSandboxTest {
     }
 
     private void run(Kind kind, RunContext runContext, String sql) throws Exception {
+        run(kind, runContext, sql, DuckDbQueryInterface.DEFAULT_COMMUNITY_EXTENSIONS);
+    }
+
+    private void run(Kind kind, RunContext runContext, String sql, List<String> extensions) throws Exception {
         switch (kind) {
             case QUERY -> Query.builder()
                 .id(IdUtils.create()).type(Query.class.getName())
                 .sql(Property.ofValue(sql))
                 .fetchType(Property.ofValue(FETCH))
+                .communityExtensions(Property.ofValue(extensions))
                 .build().run(runContext);
             case QUERIES -> Queries.builder()
                 .id(IdUtils.create()).type(Queries.class.getName())
                 .sql(Property.ofValue(sql.endsWith(";") ? sql : sql + ";"))
                 .fetchType(Property.ofValue(FETCH))
+                .communityExtensions(Property.ofValue(extensions))
                 .build().run(runContext);
             case TRIGGER -> Trigger.builder()
                 .id(IdUtils.create()).type(Trigger.class.getName())
                 .sql(Property.ofValue(sql))
                 .fetchType(Property.ofValue(FETCH))
+                .communityExtensions(Property.ofValue(extensions))
                 .build().runQuery(runContext);
         }
     }
@@ -122,6 +130,50 @@ class DuckDbSandboxTest {
         assertThat(Files.exists(outside.resolve("written.csv")), is(false));
         assertThat(Files.exists(outside.resolve("other.db")), is(false));
         assertThat(Files.exists(outside.resolve("export")), is(false));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Kind.class)
+    void refusesCommunityExtensionsNotAllowedByAnAdministrator(Kind kind) {
+        var runContext = runContextFactory.of(Map.of());
+
+        var e = assertThrows(Exception.class, () -> run(kind, runContext, "SELECT 1 AS value", List.of("ion", "not_allowed_extension")));
+
+        assertThat(e.getMessage(), containsString("'not_allowed_extension' is not allowed"));
+        assertThat(e.getMessage(), not(containsString("'ion'")));
+        assertThat(e.getMessage(), containsString("allowed-community-extensions:\n            - not_allowed_extension\n"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Kind.class)
+    void allowsCommunityExtensionsListedByAnAdministrator(Kind kind) throws Exception {
+        // The extension does not exist: an allowed extension that fails to install only logs a warning.
+        var runContext = DuckDbPluginConfigurationSupport.withAllowedCommunityExtensions(
+            runContextFactory.of(Map.of()), List.of(" Missing_Extension_For_Test ")
+        );
+
+        run(kind, runContext, "SELECT 1 AS value", List.of("missing_extension_for_test"));
+    }
+
+    @Test
+    void refusalNamesEveryRefusedExtension() {
+        var runContext = runContextFactory.of(Map.of());
+
+        var e = assertThrows(
+            IllegalArgumentException.class,
+            () -> DuckDbConnectionSetup.assertExtensionsAllowed(runContext, List.of("first_extension", "ION", "second_extension"))
+        );
+
+        assertThat(e.getMessage(), containsString("extensions 'first_extension', 'second_extension' are not allowed"));
+        assertThat(e.getMessage(), containsString("            - first_extension\n            - second_extension\n"));
+    }
+
+    @Test
+    void bundledExtensionsAreAllowedByDefault() {
+        var allowed = DuckDbConnectionSetup.allowedExtensions(runContextFactory.of(Map.of()));
+
+        assertThat(allowed.containsAll(DuckDbQueryInterface.DEFAULT_COMMUNITY_EXTENSIONS), is(true));
+        assertThat(allowed.contains("lua"), is(false));
     }
 
     @Test

@@ -12,7 +12,15 @@ public final class DuckDbPluginConfigurationSupport {
     }
 
     public static RunContext withAllowedPaths(RunContext runContext, List<Path> paths) {
-        ((DefaultRunContext) runContext).setPluginConfiguration(Map.of("allowed-paths", paths.stream().map(Path::toString).toList()));
+        return withPluginConfiguration(runContext, Map.of("allowed-paths", paths.stream().map(Path::toString).toList()));
+    }
+
+    public static RunContext withAllowedCommunityExtensions(RunContext runContext, List<String> extensions) {
+        return withPluginConfiguration(runContext, Map.of("allowed-community-extensions", extensions));
+    }
+
+    private static RunContext withPluginConfiguration(RunContext runContext, Map<String, Object> configuration) {
+        ((DefaultRunContext) runContext).setPluginConfiguration(configuration);
         return runContext;
     }
 }

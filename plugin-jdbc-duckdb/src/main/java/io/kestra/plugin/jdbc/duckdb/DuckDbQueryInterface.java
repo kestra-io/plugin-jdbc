@@ -44,6 +44,29 @@ public interface DuckDbQueryInterface extends JdbcConnectionInterface {
         ```
         """;
 
+    String COMMUNITY_EXTENSIONS_NOTE = """
+        Community extensions are native code that runs inside the worker with its permissions: only allow extensions you trust. \
+        Kestra matches plugin configurations by exact task type, so add one entry per type:
+
+        ```yaml
+        kestra:
+          plugins:
+            configurations:
+              - type: io.kestra.plugin.jdbc.duckdb.Query
+                values:
+                  allowed-community-extensions:
+                    - h3
+              - type: io.kestra.plugin.jdbc.duckdb.Queries
+                values:
+                  allowed-community-extensions:
+                    - h3
+              - type: io.kestra.plugin.jdbc.duckdb.Trigger
+                values:
+                  allowed-community-extensions:
+                    - h3
+        ```
+        """;
+
     @Schema(
         title = "Input files to be loaded from DuckDb",
         description = "Describe a files map that will be written and usable by DuckDb. " +
@@ -142,13 +165,15 @@ public interface DuckDbQueryInterface extends JdbcConnectionInterface {
     @Schema(
         title = "DuckDB community extensions to install and load before running the SQL",
         description = """
-            Defaults to `["ion"]`. On supported Linux platforms, bundled extensions are installed from a task-local repository \
+            Defaults to `["ion"]`. Only the extensions shipped with the plugin (`ion`) and the extensions an administrator lists in the \
+            `allowed-community-extensions` plugin configuration can be used; any other name fails the task before an extension is installed. \
+            On supported Linux platforms, bundled extensions are installed from a task-local repository \
             pinned with DuckDB's community public keys, keeping signature validation enabled. Repository changes are forbidden after bundled installation. \
             Bundled installation uses a temporary task-local cache; Kestra restores DuckDB's worker cache before user SQL runs. \
             Community and autoloaded extensions retain the worker cache, preserving pre-provisioned extensions and reuse across tasks. \
             Otherwise Kestra uses `INSTALL <ext> FROM community` followed by `LOAD <ext>`. If bundled loading fails, the community install is attempted. \
-            If installation or loading fails, Kestra logs a warning and continues.
-            """
+            If installation or loading of an allowed extension fails, Kestra logs a warning and continues.
+            """ + "\n" + COMMUNITY_EXTENSIONS_NOTE
     )
     @PluginProperty(group = "advanced")
     Property<List<String>> getCommunityExtensions();
