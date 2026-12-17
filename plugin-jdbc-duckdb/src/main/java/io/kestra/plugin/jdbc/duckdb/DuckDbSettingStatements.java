@@ -25,6 +25,8 @@ final class DuckDbSettingStatements {
     private static final List<String> SETTING_PREFIXES = List.of("s3_", "http_", "azure_", "hf_");
     // Settings that name a file or a directory can reach the host file system, so they are never hoisted.
     private static final Set<String> PATH_SEGMENTS = Set.of("file", "files", "path", "paths", "directory", "dir", "cert", "certs", "output", "storage");
+    // Name parts such as "storage" and "file" also appear in options that do not take a path; these two take a connection string and a count.
+    private static final Set<String> EXPLICITLY_ALLOWED = Set.of("azure_storage_connection_string", "s3_uploader_max_parts_per_file");
     private static final Set<String> SCOPES = Set.of("global", "session", "local");
     private static final String NO_OP = "SELECT 1 WHERE false";
 
@@ -41,7 +43,7 @@ final class DuckDbSettingStatements {
 
     static boolean isHoistable(String name) {
         var lower = name.toLowerCase(Locale.ROOT);
-        if (SETTINGS.contains(lower)) {
+        if (SETTINGS.contains(lower) || EXPLICITLY_ALLOWED.contains(lower)) {
             return true;
         }
         return SETTING_PREFIXES.stream().anyMatch(lower::startsWith)

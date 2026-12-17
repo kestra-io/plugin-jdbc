@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -363,7 +364,7 @@ class DuckDbSandboxTest {
     // Every row must be refused by name: a refusal for another reason (unknown extension, persistent secrets off) would hide a regression.
     private Map<String, String> refusedConfigurationChanges() {
         var out = outside.toString();
-        var changes = new java.util.LinkedHashMap<String, String>();
+        var changes = new LinkedHashMap<String, String>();
         for (var sql : List.of(
             "SET enable_external_access = true",
             "SET allowed_directories = ['/']",

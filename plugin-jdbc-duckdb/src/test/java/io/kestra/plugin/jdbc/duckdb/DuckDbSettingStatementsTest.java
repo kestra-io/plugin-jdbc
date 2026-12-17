@@ -5,6 +5,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -59,10 +60,28 @@ class DuckDbSettingStatementsTest {
     }
 
     @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "SET threads = 4; SELECT 1|",
+        "SET memory_limit = '1GB'; SET TimeZone = 'UTC'; SELECT 1|",
+        "SET s3_region = 'eu-west-1'; SELECT 1|httpfs",
+        "SET http_timeout = 30; SELECT 1|httpfs",
+        "SET hf_endpoint = 'x'; SELECT 1|httpfs",
+        "SET azure_account_name = 'x'; SELECT 1|azure",
+        "SELECT http_status FROM t|"
+    })
+    void onlyRemoteSettingsPreloadAnExtension(String sql, String expected) {
+        var hoisted = DuckDbSettingStatements.hoist(sql);
+
+        var extensions = DuckDbSandbox.extensionsNeeded(hoisted.sql(), hoisted);
+
+        assertThat(extensions, is(expected == null ? Set.<String>of() : Set.of(expected)));
+    }
+
+    @ParameterizedTest
     @CsvSource({
         "threads, true", "Memory_Limit, true", "s3_region, true", "s3_uploader_max_filesize, true", "http_proxy, true", "hf_endpoint, true",
         "http_logging_output, false", "azure_ca_cert_file, false", "s3_cert_path, false", "file_search_path, false", "enable_logging, false",
-        "logging_storage, false", "allowed_directories, false", "lock_configuration, false"
+        "azure_storage_connection_string, true", "s3_uploader_max_parts_per_file, true", "azure_storage_path, false", "logging_storage, false", "allowed_directories, false", "lock_configuration, false"
     })
     void classifiesSettingNames(String name, boolean expected) {
         assertThat(DuckDbSettingStatements.isHoistable(name), is(expected));
