@@ -8,13 +8,15 @@ import java.util.Properties;
 import java.util.stream.Collectors;
 
 public abstract class MariaDbUtils {
+    static final String INPUT_FILE_UNSUPPORTED = "The `inputFile` property is no longer supported because LOAD DATA LOCAL INFILE is disabled for security reasons. Remove it from the task.";
+
     private static final String ALLOW_LOCAL_INFILE = "allowLocalInfile";
 
     protected static Properties createMariaDbProperties(Properties props, boolean isMultiQuery) {
-        URI url = URI.create((String) props.get("jdbc.url"));
+        var url = URI.create((String) props.get("jdbc.url"));
         url = URI.create(url.getSchemeSpecificPart());
 
-        UriBuilder builder = UriBuilder.of(url);
+        var builder = UriBuilder.of(url);
 
         // By default, ResultSets are completely retrieved and stored in memory.
         builder.replaceQueryParam("useCursorFetch", true);
@@ -33,12 +35,12 @@ public abstract class MariaDbUtils {
     }
 
     private static String withoutAllowLocalInfile(String url) {
-        int queryStart = url.indexOf('?');
+        var queryStart = url.indexOf('?');
         if (queryStart < 0) {
             return url;
         }
 
-        String query = Arrays.stream(url.substring(queryStart + 1).split("&"))
+        var query = Arrays.stream(url.substring(queryStart + 1).split("&"))
             .filter(param -> !param.split("=", 2)[0].equalsIgnoreCase(ALLOW_LOCAL_INFILE))
             .collect(Collectors.joining("&"));
 

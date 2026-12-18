@@ -32,7 +32,7 @@ import java.util.Properties;
 @NoArgsConstructor
 @Schema(
     title = "Execute a single SQL query against MariaDB",
-    description = "Runs one SQL statement and fetches results. Supports parameterized queries, transactions with afterSQL, and multiple fetch modes (FETCH, FETCH_ONE, STORE). Default fetchSize is 10,000 rows for STORE mode."
+    description = "Runs one SQL statement and fetches results. Supports parameterized queries, transactions with afterSQL, and multiple fetch modes (FETCH, FETCH_ONE, STORE). Default fetchSize is 10,000 rows for STORE mode. LOAD DATA LOCAL INFILE is disabled, and an `allowLocalInfile` URL parameter is ignored."
 )
 @Plugin(
     examples = {
@@ -82,8 +82,8 @@ import java.util.Properties;
 )
 public class Query extends AbstractJdbcQuery implements MariaDbConnectionInterface {
     @Schema(
-        title = "Deprecated: input file for LOAD DATA LOCAL INFILE",
-        description = "LOAD DATA LOCAL INFILE is disabled for security reasons, so this property has no effect."
+        title = "Deprecated: no longer supported",
+        description = "LOAD DATA LOCAL INFILE is disabled for security reasons. Setting this property fails the task, remove it."
     )
     @PluginProperty(dynamic = true, group = "source")
     @Deprecated
@@ -92,7 +92,7 @@ public class Query extends AbstractJdbcQuery implements MariaDbConnectionInterfa
     @Override
     public Output run(RunContext runContext) throws Exception {
         if (inputFile != null) {
-            throw new IllegalArgumentException("The `inputFile` property is no longer supported because LOAD DATA LOCAL INFILE is disabled for security reasons. Remove it from the task.");
+            throw new IllegalArgumentException(MariaDbUtils.INPUT_FILE_UNSUPPORTED);
         }
         return super.run(runContext);
     }

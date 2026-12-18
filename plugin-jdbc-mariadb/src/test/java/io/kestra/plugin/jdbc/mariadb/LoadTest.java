@@ -1,50 +1,66 @@
 package io.kestra.plugin.jdbc.mariadb;
 
 import com.google.common.collect.ImmutableMap;
+import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.runners.RunContextFactory;
-import io.kestra.core.junit.annotations.KestraTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mariadb.jdbc.Configuration;
 
 import java.sql.SQLException;
+import java.util.Properties;
 
-import static io.kestra.core.models.tasks.common.FetchType.*;
+import static io.kestra.core.models.tasks.common.FetchType.NONE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @KestraTest
 public class LoadTest {
+    private static final String BASE_URL = "jdbc:mariadb://127.0.0.1:64791/kestra";
     private static final String LOAD_PASSWD = "LOAD DATA LOCAL INFILE '/etc/passwd' INTO TABLE passwd FIELDS TERMINATED BY ','";
+    private static final int ER_LOAD_DATA_LOCAL_INFILE_DISABLED = 4166;
 
     @Inject
     RunContextFactory runContextFactory;
 
-    @Test
-    void localInfileIsDisabled() throws Exception {
-        RunContext runContext = runContextFactory.of(ImmutableMap.of());
+    @ParameterizedTest
+    @ValueSource(strings = {
+        BASE_URL,
+        BASE_URL + "?allowLocalInfile=true",
+        BASE_URL + "?ALLOWLOCALINFILE=true",
+        BASE_URL + "?allowLocalInfile"
+    })
+    void localInfileIsDisabled(String url) throws Exception {
+        var runContext = runContextFactory.of(ImmutableMap.of());
 
-        runQuery(runContext, "jdbc:mariadb://127.0.0.1:64791/kestra", "CREATE TABLE IF NOT EXISTS passwd (password TEXT)");
+        runQuery(runContext, BASE_URL, "CREATE TABLE IF NOT EXISTS passwd (password TEXT)");
 
-        assertThrows(SQLException.class, () -> runQuery(runContext, "jdbc:mariadb://127.0.0.1:64791/kestra", LOAD_PASSWD));
+        var exception = assertThrows(SQLException.class, () -> runQuery(runContext, url, LOAD_PASSWD));
+        assertEquals(ER_LOAD_DATA_LOCAL_INFILE_DISABLED, exception.getErrorCode(), exception.getMessage());
     }
 
     @Test
-    void urlCannotEnableLocalInfile() throws Exception {
-        RunContext runContext = runContextFactory.of(ImmutableMap.of());
+    void driverConfigurationDisablesLocalInfile() throws Exception {
+        var props = new Properties();
+        props.put("jdbc.url", BASE_URL + "?allowLocalInfile=true&ALLOWLOCALINFILE=true");
 
-        runQuery(runContext, "jdbc:mariadb://127.0.0.1:64791/kestra", "CREATE TABLE IF NOT EXISTS passwd (password TEXT)");
+        var result = MariaDbUtils.createMariaDbProperties(props, false);
+        var configuration = Configuration.parse((String) result.get("jdbc.url"), result);
 
-        assertThrows(SQLException.class, () -> runQuery(runContext, "jdbc:mariadb://127.0.0.1:64791/kestra?ALLOWLOCALINFILE=true", LOAD_PASSWD));
+        assertFalse(configuration.allowLocalInfile());
     }
 
     @Test
     void inputFileIsRejected() {
-        RunContext runContext = runContextFactory.of(ImmutableMap.of());
+        var runContext = runContextFactory.of(ImmutableMap.of());
 
-        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> Query.builder()
-            .url(Property.ofValue("jdbc:mariadb://127.0.0.1:64791/kestra"))
+        var exception = assertThrows(IllegalArgumentException.class, () -> Query.builder()
+            .url(Property.ofValue(BASE_URL))
             .username(Property.ofValue("root"))
             .password(Property.ofValue("mariadb_passwd"))
             .inputFile("{{ inputs.file }}")
@@ -52,7 +68,7 @@ public class LoadTest {
             .build()
             .run(runContext));
 
-        assertEquals("The `inputFile` property is no longer supported because LOAD DATA LOCAL INFILE is disabled for security reasons. Remove it from the task.", exception.getMessage());
+        assertEquals(MariaDbUtils.INPUT_FILE_UNSUPPORTED, exception.getMessage());
     }
 
     private void runQuery(RunContext runContext, String url, String sql) throws Exception {

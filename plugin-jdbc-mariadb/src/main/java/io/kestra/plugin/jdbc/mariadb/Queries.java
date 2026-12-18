@@ -29,7 +29,7 @@ import java.util.Properties;
 @NoArgsConstructor
 @Schema(
     title = "Execute multiple SQL statements against MariaDB",
-    description = "Runs multiple SQL statements separated by semicolons. To enable multi-statement execution, add `allowMultiQueries=true` to the JDBC URL. Supports parameterized queries, transactions (default enabled), and all fetch modes. Default fetchSize is 10,000 rows."
+    description = "Runs multiple SQL statements separated by semicolons. To enable multi-statement execution, add `allowMultiQueries=true` to the JDBC URL. Supports parameterized queries, transactions (default enabled), and all fetch modes. Default fetchSize is 10,000 rows. LOAD DATA LOCAL INFILE is disabled, and an `allowLocalInfile` URL parameter is ignored."
 )
 @Plugin(
     examples = {
@@ -89,8 +89,8 @@ import java.util.Properties;
 public class Queries extends AbstractJdbcQueries implements MariaDbConnectionInterface {
 
     @Schema(
-        title = "Deprecated: input file for LOAD DATA LOCAL INFILE",
-        description = "LOAD DATA LOCAL INFILE is disabled for security reasons, so this property has no effect."
+        title = "Deprecated: no longer supported",
+        description = "LOAD DATA LOCAL INFILE is disabled for security reasons. Setting this property fails the task, remove it."
     )
     @PluginProperty(dynamic = true, group = "source")
     @Deprecated
@@ -99,7 +99,7 @@ public class Queries extends AbstractJdbcQueries implements MariaDbConnectionInt
     @Override
     public MultiQueryOutput run(RunContext runContext) throws Exception {
         if (inputFile != null) {
-            throw new IllegalArgumentException("The `inputFile` property is no longer supported because LOAD DATA LOCAL INFILE is disabled for security reasons. Remove it from the task.");
+            throw new IllegalArgumentException(MariaDbUtils.INPUT_FILE_UNSUPPORTED);
         }
         return super.run(runContext);
     }
