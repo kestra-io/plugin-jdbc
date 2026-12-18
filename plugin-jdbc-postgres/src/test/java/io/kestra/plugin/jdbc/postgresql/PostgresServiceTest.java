@@ -38,4 +38,16 @@ class PostgresServiceTest {
 
         assertDoesNotThrow(() -> CopyIn.builder().url(Property.ofValue(CLEAN_URL)).build().connectionProperties(runContext));
     }
+
+    @Test
+    void shouldOnlyAllowPgjdbcSslFactories() throws Exception {
+        var runContext = runContextFactory.of();
+        var url = "jdbc:postgresql://127.0.0.1/test?sslfactory=%s";
+
+        assertDoesNotThrow(() -> Query.builder().url(Property.ofValue(url.formatted("org.postgresql.ssl.DefaultJavaSSLFactory"))).build().connectionProperties(runContext));
+
+        var exception = assertThrows(IllegalArgumentException.class,
+            () -> Query.builder().url(Property.ofValue(url.formatted("org.postgresql.ssl.SingleCertValidatingFactory"))).build().connectionProperties(runContext));
+        assertTrue(exception.getMessage().contains("org.postgresql.ssl.DefaultJavaSSLFactory"));
+    }
 }
