@@ -37,6 +37,7 @@ public final class ColumnStatsCollector {
     }
 
     public void describe(ResultSetMetaData metaData) throws SQLException {
+        var supportedLabels = new ArrayList<String>();
         for (var i = 1; i <= metaData.getColumnCount(); i++) {
             var label = metaData.getColumnLabel(i);
             var type = metaData.getColumnType(i);
@@ -45,9 +46,10 @@ public final class ColumnStatsCollector {
                 continue;
             }
             jdbcTypes.put(label, JdbcExecutionSupport.jdbcTypeName(type));
-            columns.computeIfAbsent(label, this::newAccumulator);
+            supportedLabels.add(label);
         }
         reservoirSize = Math.clamp(TOTAL_RESERVOIR_BUDGET / Math.max(1, jdbcTypes.size()), MIN_RESERVOIR_SIZE, MEDIAN_RESERVOIR_SIZE);
+        supportedLabels.forEach(label -> columns.computeIfAbsent(label, this::newAccumulator));
     }
 
     public boolean isEmpty() {

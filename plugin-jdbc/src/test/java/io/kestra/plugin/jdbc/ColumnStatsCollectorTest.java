@@ -2,8 +2,12 @@ package io.kestra.plugin.jdbc;
 
 import org.junit.jupiter.api.Test;
 
+import java.sql.Types;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import javax.sql.rowset.RowSetMetaDataImpl;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.closeTo;
@@ -58,6 +62,38 @@ class ColumnStatsCollectorTest {
         var id = collector.results().stream().filter(s -> "id".equals(s.get("column"))).findFirst().orElseThrow();
 
         assertThat(id.get("max"), is(2L));
+    }
+
+    @Test
+    void capsMedianSamplesAcrossWideResults() throws Exception {
+        var columnCount = 200;
+        var samplesPerColumn = 2_500;
+        var metadata = new RowSetMetaDataImpl();
+        metadata.setColumnCount(columnCount);
+        var row = new LinkedHashMap<String, Object>();
+        for (var i = 1; i <= columnCount; i++) {
+            var label = "column" + i;
+            metadata.setColumnLabel(i, label);
+            metadata.setColumnType(i, Types.INTEGER);
+            row.put(label, 42);
+        }
+
+        var collector = new ColumnStatsCollector(samplesPerColumn + 1);
+        collector.describe(metadata);
+        for (var i = 0; i <= samplesPerColumn; i++) {
+            collector.accept(row);
+        }
+
+        // The reported median does not expose how many samples the collector retained.
+        var columnsField = ColumnStatsCollector.class.getDeclaredField("columns");
+        columnsField.setAccessible(true);
+        var columns = (Map<?, ?>) columnsField.get(collector);
+        assertThat(columns.size(), is(columnCount));
+        for (var accumulator : columns.values()) {
+            var reservoirField = accumulator.getClass().getDeclaredField("reservoir");
+            reservoirField.setAccessible(true);
+            assertThat(((Collection<?>) reservoirField.get(accumulator)).size(), is(samplesPerColumn));
+        }
     }
 
     @Test
