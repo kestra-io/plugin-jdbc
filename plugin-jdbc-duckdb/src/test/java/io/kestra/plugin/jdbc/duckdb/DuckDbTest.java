@@ -3,6 +3,7 @@ package io.kestra.plugin.jdbc.duckdb;
 import com.google.common.collect.ImmutableMap;
 import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
+import io.kestra.core.runners.DuckDbPluginConfigurationSupport;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.runners.RunContextFactory;
 import io.kestra.core.storages.StorageInterface;
@@ -57,6 +58,7 @@ class DuckDbTest {
         RunContext runContext = runContextFactory.of(ImmutableMap.of());
 
         URL resource = DuckDbTest.class.getClassLoader().getResource("db/duck.db");
+        DuckDbTestUtils.allowing(runContext, Path.of(Objects.requireNonNull(resource).getPath()).getParent());
 
         Query task = Query.builder()
             .fetchType(Property.ofValue(FETCH_ONE))
@@ -95,6 +97,7 @@ class DuckDbTest {
         RunContext runContext = runContextFactory.of(ImmutableMap.of());
 
         URL resource = DuckDbTest.class.getClassLoader().getResource("db/duck.db");
+        DuckDbTestUtils.allowing(runContext, Path.of(Objects.requireNonNull(resource).getPath()).getParent());
 
         Query task = Query.builder()
             .fetchType(Property.ofValue(FETCH_ONE))
@@ -112,7 +115,9 @@ class DuckDbTest {
 
     @Test
     void queryContinuesWhenCommunityExtensionInstallFails() throws Exception {
-        RunContext runContext = runContextFactory.of(ImmutableMap.of());
+        RunContext runContext = DuckDbPluginConfigurationSupport.withAllowedCommunityExtensions(
+            runContextFactory.of(ImmutableMap.of()), List.of("missing_extension_for_test")
+        );
 
         Query task = Query.builder()
             .fetchType(Property.ofValue(FETCH_ONE))
@@ -132,6 +137,7 @@ class DuckDbTest {
         RunContext runContext = runContextFactory.of(ImmutableMap.of());
 
         URL resource = DuckDbTest.class.getClassLoader().getResource("db/duck.db");
+        DuckDbTestUtils.allowing(runContext, Path.of(Objects.requireNonNull(resource).getPath()).getParent());
 
         Query task = Query.builder()
             .fetchType(Property.ofValue(FETCH_ONE))
