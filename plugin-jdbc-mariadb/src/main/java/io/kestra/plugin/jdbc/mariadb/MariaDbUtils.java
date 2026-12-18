@@ -10,7 +10,7 @@ import java.util.Properties;
 import java.util.stream.Collectors;
 
 public abstract class MariaDbUtils {
-    static final String INPUT_FILE_UNSUPPORTED = "The `inputFile` property is no longer supported because LOAD DATA LOCAL INFILE is disabled for security reasons. Remove it from the task.";
+    static final String INPUT_FILE_UNSUPPORTED = "The `inputFile` property is no longer supported because LOAD DATA LOCAL INFILE is disabled for security reasons. Use `io.kestra.plugin.jdbc.mysql.Query` with `inputFile` or `io.kestra.plugin.jdbc.mysql.Batch` instead.";
 
     private static final String ALLOW_LOCAL_INFILE = "allowLocalInfile";
 

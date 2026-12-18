@@ -29,7 +29,9 @@ import java.util.Properties;
 @NoArgsConstructor
 @Schema(
     title = "Execute multiple SQL statements against MariaDB",
-    description = "Runs multiple SQL statements separated by semicolons. To enable multi-statement execution, add `allowMultiQueries=true` to the JDBC URL. Supports parameterized queries, transactions (default enabled), and all fetch modes. Default fetchSize is 10,000 rows. LOAD DATA LOCAL INFILE is disabled, and an `allowLocalInfile` URL parameter is ignored."
+    description = """
+        Runs multiple SQL statements separated by semicolons. To enable multi-statement execution, add `allowMultiQueries=true` to the JDBC URL. Supports parameterized queries, transactions (default enabled), and all fetch modes. Default fetchSize is 10,000 rows. LOAD DATA LOCAL INFILE is disabled, and an `allowLocalInfile` URL parameter is ignored.
+        """
 )
 @Plugin(
     examples = {
@@ -90,7 +92,10 @@ public class Queries extends AbstractJdbcQueries implements MariaDbConnectionInt
 
     @Schema(
         title = "Deprecated: no longer supported",
-        description = "LOAD DATA LOCAL INFILE is disabled for security reasons. Setting this property fails the task, remove it."
+        description = """
+            LOAD DATA LOCAL INFILE is disabled for security reasons, so setting this property fails the task.
+            Use `io.kestra.plugin.jdbc.mysql.Query` with `inputFile` or `io.kestra.plugin.jdbc.mysql.Batch` instead.
+            """
     )
     @PluginProperty(dynamic = true, group = "source")
     @Deprecated

@@ -32,7 +32,9 @@ import java.util.Properties;
 @NoArgsConstructor
 @Schema(
     title = "Execute a single SQL query against MariaDB",
-    description = "Runs one SQL statement and fetches results. Supports parameterized queries, transactions with afterSQL, and multiple fetch modes (FETCH, FETCH_ONE, STORE). Default fetchSize is 10,000 rows for STORE mode. LOAD DATA LOCAL INFILE is disabled, and an `allowLocalInfile` URL parameter is ignored."
+    description = """
+        Runs one SQL statement and fetches results. Supports parameterized queries, transactions with afterSQL, and multiple fetch modes (FETCH, FETCH_ONE, STORE). Default fetchSize is 10,000 rows for STORE mode. LOAD DATA LOCAL INFILE is disabled, and an `allowLocalInfile` URL parameter is ignored.
+        """
 )
 @Plugin(
     examples = {
@@ -83,7 +85,10 @@ import java.util.Properties;
 public class Query extends AbstractJdbcQuery implements MariaDbConnectionInterface {
     @Schema(
         title = "Deprecated: no longer supported",
-        description = "LOAD DATA LOCAL INFILE is disabled for security reasons. Setting this property fails the task, remove it."
+        description = """
+            LOAD DATA LOCAL INFILE is disabled for security reasons, so setting this property fails the task.
+            Use `io.kestra.plugin.jdbc.mysql.Query` with `inputFile` or `io.kestra.plugin.jdbc.mysql.Batch` instead.
+            """
     )
     @PluginProperty(dynamic = true, group = "source")
     @Deprecated
