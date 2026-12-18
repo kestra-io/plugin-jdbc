@@ -9,7 +9,6 @@ import io.kestra.core.models.executions.metrics.Counter;
 import io.kestra.core.models.executions.metrics.Timer;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.common.FetchType;
-import io.kestra.core.models.tasks.runners.PluginUtilsService;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.jdbc.AbstractCellConverter;
 import io.kestra.plugin.jdbc.AbstractJdbcQueries;
@@ -18,11 +17,9 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 import org.mariadb.jdbc.Driver;
 
-import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.ZoneId;
-import java.util.Map;
 import java.util.Properties;
 
 @SuperBuilder
@@ -32,7 +29,9 @@ import java.util.Properties;
 @NoArgsConstructor
 @Schema(
     title = "Execute multiple SQL statements against MariaDB",
-    description = "Runs multiple SQL statements separated by semicolons. To enable multi-statement execution, add `allowMultiQueries=true` to the JDBC URL. Supports parameterized queries, transactions (default enabled), and all fetch modes. Default fetchSize is 10,000 rows. Supports LOAD DATA LOCAL INFILE via inputFile property."
+    description = """
+        Runs multiple SQL statements separated by semicolons. To enable multi-statement execution, add `allowMultiQueries=true` to the JDBC URL. Supports parameterized queries, transactions (default enabled), and all fetch modes. Default fetchSize is 10,000 rows. LOAD DATA LOCAL INFILE is disabled, and an `allowLocalInfile` URL parameter is ignored.
+        """
 )
 @Plugin(
     examples = {
@@ -92,14 +91,23 @@ import java.util.Properties;
 public class Queries extends AbstractJdbcQueries implements MariaDbConnectionInterface {
 
     @Schema(
-        title = "Input file for LOAD DATA LOCAL INFILE operations",
-        description = "URI to a file in Kestra's internal storage (kestra://). Used with MariaDB's LOAD DATA LOCAL INFILE statement to efficiently load CSV or delimited files into tables"
+        title = "Deprecated: no longer supported",
+        description = """
+            LOAD DATA LOCAL INFILE is disabled for security reasons, so setting this property fails the task.
+            Use `io.kestra.plugin.jdbc.mysql.Query` with `inputFile` or `io.kestra.plugin.jdbc.mysql.Batch` instead.
+            """
     )
     @PluginProperty(dynamic = true, group = "source")
+    @Deprecated
     protected String inputFile;
 
-    @Getter(AccessLevel.NONE)
-    protected transient Path workingDirectory;
+    @Override
+    public MultiQueryOutput run(RunContext runContext) throws Exception {
+        if (inputFile != null) {
+            throw new IllegalArgumentException(MariaDbUtils.INPUT_FILE_UNSUPPORTED);
+        }
+        return super.run(runContext);
+    }
 
     @Override
     protected boolean backslashEscapesInLiterals() {
@@ -132,23 +140,5 @@ public class Queries extends AbstractJdbcQueries implements MariaDbConnectionInt
     @Override
     protected Integer getFetchSize(RunContext runContext) throws IllegalVariableEvaluationException {
         return runContext.render(this.fetchSize).as(Integer.class).orElse(10000);
-    }
-
-    @Override
-    public AbstractJdbcQueries.MultiQueryOutput run(RunContext runContext) throws Exception {
-        this.workingDirectory = runContext.workingDir().path();
-
-        if (this.inputFile != null) {
-            PluginUtilsService.createInputFiles(
-                runContext,
-                workingDirectory,
-                Map.of("inputFile", this.inputFile),
-                additionalVars
-            );
-        }
-
-        additionalVars.put("inputFile", workingDirectory.toAbsolutePath().resolve("inputFile").toString());
-
-        return super.run(runContext);
     }
 }

@@ -12,11 +12,11 @@ import java.util.Locale;
  * its offsets in the source, so a consumer can rewrite the SQL without losing a single character.
  * {@link SqlSplitter} deliberately keeps its own scanner, because it must also track statement boundaries.
  */
-final class SqlTokenizer {
+public final class SqlTokenizer {
     private SqlTokenizer() {
     }
 
-    enum TokenType {
+    public enum TokenType {
         /** Keyword or unquoted identifier. */
         WORD,
         /** T-SQL temp table or variable, such as {@code #tmp} or {@code @id}. */
@@ -43,16 +43,16 @@ final class SqlTokenizer {
      * @param start offset of the first character in the source
      * @param end   offset just past the last character in the source
      */
-    record Token(TokenType type, String text, int start, int end) {
-        boolean isWord(String word) {
+    public record Token(TokenType type, String text, int start, int end) {
+        public boolean isWord(String word) {
             return type == TokenType.WORD && text.equalsIgnoreCase(word);
         }
 
-        boolean isSymbol(String symbol) {
+        public boolean isSymbol(String symbol) {
             return type == TokenType.SYMBOL && text.equals(symbol);
         }
 
-        String lower() {
+        public String lower() {
             return text.toLowerCase(Locale.ROOT);
         }
     }
@@ -64,10 +64,10 @@ final class SqlTokenizer {
      * @param doubleQuoteIsString  whether double quotes delimit a string instead of an identifier (MySQL)
      * @param bracketIdentifiers   whether {@code [name]} is a quoted identifier (SQL Server)
      */
-    record Options(boolean backslashEscapes, boolean hashLineComments, boolean doubleQuoteIsString, boolean bracketIdentifiers) {
+    public record Options(boolean backslashEscapes, boolean hashLineComments, boolean doubleQuoteIsString, boolean bracketIdentifiers) {
     }
 
-    static List<Token> tokenize(String sql, Options options) {
+    public static List<Token> tokenize(String sql, Options options) {
         var tokens = new ArrayList<Token>();
         var length = sql.length();
         var i = 0;
