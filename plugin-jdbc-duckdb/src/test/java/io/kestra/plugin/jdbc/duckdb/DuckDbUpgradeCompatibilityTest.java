@@ -101,7 +101,7 @@ class DuckDbUpgradeCompatibilityTest {
             .sql(Property.ofValue("SELECT id, label FROM legacy_events ORDER BY id"))
             .fetchType(Property.ofValue(FetchType.FETCH))
             .outputDbFile(Property.ofValue(true))
-            .build().run(runContextFactory.of(Map.of()));
+            .build().run(DuckDbTestUtils.allowing(runContextFactory.of(Map.of()), directory));
         assertThat(recovered.getRows(), is(List.of(
             Map.of("id", 1, "label", "before upgrade"),
             Map.of("id", 2, "label", "retained"),
@@ -273,9 +273,9 @@ class DuckDbUpgradeCompatibilityTest {
             .afterSQL(Property.ofValue("UPDATE events SET processed = true WHERE id = :id"))
             .fetchType(Property.ofValue(FetchType.FETCH))
             .build();
-        var first = trigger.runQuery(runContextFactory.of(Map.of("vars", Map.of("jdbc_url", url))));
+        var first = trigger.runQuery(DuckDbTestUtils.allowing(runContextFactory.of(Map.of("vars", Map.of("jdbc_url", url))), directory));
         assertThat(first.getRows(), is(List.of(Map.of("id", 1))));
-        var second = trigger.runQuery(runContextFactory.of(Map.of("vars", Map.of("jdbc_url", url))));
+        var second = trigger.runQuery(DuckDbTestUtils.allowing(runContextFactory.of(Map.of("vars", Map.of("jdbc_url", url))), directory));
         assertThat(second.getRows(), empty());
     }
 
@@ -299,7 +299,9 @@ class DuckDbUpgradeCompatibilityTest {
             .sql(Property.ofValue(sql))
             .fetchType(Property.ofValue(FetchType.FETCH_ONE))
             .build().run(queryContext);
-        assertThat(Path.of(query.getRow().get("repositories").toString()).startsWith(queryContext.workingDir().path()), is(true));
+        var repositories = Path.of(query.getRow().get("repositories").toString());
+        assertThat(repositories.startsWith(queryContext.workingDir().path()), is(false));
+        assertThat(repositories.toString(), containsString("kestra-duckdb-"));
         assertThat(query.getRow().get("extensions"), is(defaultCache));
         assertThat(query.getRow().get("unsigned"), is(false));
 
@@ -310,7 +312,8 @@ class DuckDbUpgradeCompatibilityTest {
             .fetchType(Property.ofValue(FetchType.FETCH_ONE))
             .build().run(queriesContext);
         var row = queries.getOutputs().getFirst().getRow();
-        assertThat(Path.of(row.get("repositories").toString()).startsWith(queriesContext.workingDir().path()), is(true));
+        assertThat(Path.of(row.get("repositories").toString()).startsWith(queriesContext.workingDir().path()), is(false));
+        assertThat(row.get("repositories").toString(), containsString("kestra-duckdb-"));
         assertThat(row.get("extensions"), is(defaultCache));
         assertThat(row.get("unsigned"), is(false));
     }
