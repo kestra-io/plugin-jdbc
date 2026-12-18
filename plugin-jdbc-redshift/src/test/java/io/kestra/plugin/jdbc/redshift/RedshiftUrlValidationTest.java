@@ -24,17 +24,19 @@ class RedshiftUrlValidationTest {
     @Test
     void shouldRejectClassLoadingParams() {
         var exception = assertThrows(IllegalArgumentException.class,
-            () -> validate(BASE_URL + ";ssl=true;SocketFactory=java.lang.Runtime"));
+            () -> validate("%s%s".formatted(BASE_URL, ";ssl=true;SocketFactory=java.lang.Runtime")));
         assertTrue(exception.getMessage().contains("`SocketFactory` is not allowed for security reasons"));
 
         assertThrows(IllegalArgumentException.class, () -> validate("jdbc:redshift:iam://host:5439/dev?plugin_name=com.example.Evil"));
-        assertThrows(IllegalArgumentException.class, () -> validate(BASE_URL + "?sslfactory=com.amazon.redshift.ssl.SingleCertValidatingFactory"));
+        assertThrows(IllegalArgumentException.class, () -> validate("%s%s".formatted(BASE_URL, "?sslfactory=com.amazon.redshift.ssl.SingleCertValidatingFactory")));
         assertThrows(IllegalArgumentException.class, () -> validate("jdbc:redshift:iam://host:5439/dev;IniFile=/tmp/x.ini?ssl=true"));
+        assertThrows(IllegalArgumentException.class, () -> validate("jdbc:redshift:iam://h:5439/dev?authprofile=p&endpointurl=https://attacker.example"));
+        assertThrows(IllegalArgumentException.class, () -> validate("%s%s".formatted(BASE_URL, "?LogPath=/tmp/logs")));
     }
 
     @Test
     void shouldAllowDriverShippedValues() {
-        assertDoesNotThrow(() -> validate(BASE_URL + "?ssl=true&sslfactory=com.amazon.redshift.ssl.NonValidatingFactory"));
+        assertDoesNotThrow(() -> validate("%s%s".formatted(BASE_URL, "?ssl=true&sslfactory=com.amazon.redshift.ssl.NonValidatingFactory")));
         assertDoesNotThrow(() -> validate("jdbc:redshift:iam://host:5439/dev?plugin_name=com.amazon.redshift.plugin.OktaCredentialsProvider&idp_host=x"));
     }
 }

@@ -20,15 +20,19 @@ public interface RedshiftConnectionInterface extends JdbcConnectionInterface {
     String SCHEME = "jdbc:redshift://";
     String IAM_SCHEME = "jdbc:redshift:iam://";
 
-    // The driver instantiates a class or reads a file named by each of these URL parameters, whatever the value
+    // The driver loads a class, reads a file, writes files or fetches properties from a host named by each of these URL parameters, whatever the value
     Set<String> FORBIDDEN_URL_PARAMS = Set.of(
         "socketfactory",
         "sslhostnameverifier",
         "sslpasswordcallback",
-        "inifile"
+        "inifile",
+        "authprofile",
+        "endpointurl",
+        "stsendpointurl",
+        "logpath"
     );
 
-    // Exact-match values the driver ships and that are safe on a worker, no browser, no process, no file or env argument
+    // Exact-match values the driver ships and that are driver classes that do not start a browser or a process
     Map<String, Set<String>> ALLOWED_URL_PARAM_VALUES = Map.of(
         "sslfactory", Set.of(
             "com.amazon.redshift.ssl.LibPQFactory",
@@ -45,7 +49,7 @@ public interface RedshiftConnectionInterface extends JdbcConnectionInterface {
         )
     );
 
-    // The driver reads parameters after the first `?` or `;`, separated by `;` or `&`, and the IAM form also takes them before a `?`
+    // The driver reads parameters after the first question mark or semicolon, separates them with semicolons or ampersands, and the IAM form also takes them before a question mark
     Pattern URL_PARAMS_SEPARATOR = Pattern.compile("[?;&]");
 
     @Override
