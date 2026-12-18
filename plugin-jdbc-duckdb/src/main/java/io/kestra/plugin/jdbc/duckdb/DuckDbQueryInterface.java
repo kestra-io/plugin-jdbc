@@ -69,13 +69,14 @@ public interface DuckDbQueryInterface extends JdbcConnectionInterface {
 
     @Schema(
         title = "Input files to be loaded from DuckDb",
-        description = "Describe a files map that will be written and usable by DuckDb. " +
-            "You can reach files by their filename, example: `SELECT * FROM read_csv_auto('myfile.csv');` " +
-            "DuckDB file access is confined to the task working directory: relative paths written as plain literals " +
-            "in file functions (`read_csv`, `read_parquet`, ...), `FROM 'file'` and `COPY` are resolved in the working directory. " +
-            "A path built dynamically (concatenation, `format`, variables or parameters) must be absolute, " +
-            "for example `'{{ workingDir }}/myfile.csv'`. \n" +
-            ALLOWED_PATHS_NOTE
+        description = """
+            Describe a files map that will be written and usable by DuckDb. \
+            You can reach files by their filename, example: `SELECT * FROM read_csv_auto('myfile.csv');` \
+            DuckDB file access is confined to the task working directory: relative paths written as plain literals \
+            in file functions (`read_csv`, `read_parquet`, ...), `FROM 'file'` and `COPY` are resolved in the working directory. \
+            A path built dynamically (concatenation, `format`, variables or parameters) must be absolute, \
+            for example `'{{ workingDir }}/myfile.csv'`.
+            """ + ALLOWED_PATHS_NOTE
     )
     @PluginProperty(group = "source", 
         additionalProperties = String.class,

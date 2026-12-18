@@ -19,6 +19,10 @@ public final class DuckDbPluginConfigurationSupport {
         return withPluginConfiguration(runContext, Map.of("allowed-community-extensions", extensions));
     }
 
+    public static RunContext withPluginConfiguration(RunContext runContext, String key, Object value) {
+        return withPluginConfiguration(runContext, Map.of(key, value));
+    }
+
     private static RunContext withPluginConfiguration(RunContext runContext, Map<String, Object> configuration) {
         ((DefaultRunContext) runContext).setPluginConfiguration(configuration);
         return runContext;

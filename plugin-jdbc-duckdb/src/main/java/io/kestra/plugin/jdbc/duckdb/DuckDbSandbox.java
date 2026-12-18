@@ -190,9 +190,8 @@ final class DuckDbSandbox {
     }
 
     static List<Path> adminAllowedPaths(RunContext runContext) {
-        Optional<List<String>> configured = runContext.pluginConfiguration(ALLOWED_PATHS_KEY);
         var paths = new ArrayList<Path>();
-        for (var entry : configured.orElse(List.of())) {
+        for (var entry : listConfiguration(runContext, ALLOWED_PATHS_KEY, "directories")) {
             try {
                 var path = Path.of(entry);
                 if (!path.isAbsolute()) {
@@ -205,6 +204,24 @@ final class DuckDbSandbox {
             }
         }
         return paths;
+    }
+
+    /**
+     * Reads a plugin configuration an administrator writes as a list, or as a single value for one entry; null entries are skipped.
+     */
+    static List<String> listConfiguration(RunContext runContext, String key, String entries) {
+        Optional<Object> configured = runContext.pluginConfiguration(key);
+        var value = configured.orElse(null);
+        if (value == null) {
+            return List.of();
+        }
+        if (value instanceof String single) {
+            return List.of(single);
+        }
+        if (value instanceof List<?> list && list.stream().allMatch(entry -> entry == null || entry instanceof String)) {
+            return list.stream().filter(String.class::isInstance).map(String.class::cast).toList();
+        }
+        throw new IllegalArgumentException("The `" + key + "` plugin configuration must be a list of " + entries + ".");
     }
 
     /**

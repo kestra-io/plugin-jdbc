@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -115,9 +114,8 @@ final class DuckDbConnectionSetup {
 
     private static Set<String> allowedExtensions(RunContext runContext) {
         var allowed = new LinkedHashSet<>(bundledExtensionNames());
-        Optional<List<String>> configured = runContext.pluginConfiguration(ALLOWED_COMMUNITY_EXTENSIONS_KEY);
-        for (var entry : configured.orElse(List.of())) {
-            if (entry != null && !entry.isBlank()) {
+        for (var entry : DuckDbSandbox.listConfiguration(runContext, ALLOWED_COMMUNITY_EXTENSIONS_KEY, "extension names")) {
+            if (!entry.isBlank()) {
                 allowed.add(entry.trim().toLowerCase(Locale.ROOT));
             }
         }

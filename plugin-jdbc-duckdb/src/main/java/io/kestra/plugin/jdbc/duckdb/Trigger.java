@@ -23,7 +23,14 @@ import java.util.List;
 @NoArgsConstructor
 @Schema(
     title = "Wait for query results on DuckDB and trigger flow",
-    description = "Periodically polls a DuckDB database by executing a SQL query at the specified interval (default 60 seconds). Triggers a downstream flow execution when the query returns one or more rows. Supports parameterized queries and afterSQL for marking processed rows. Use fetchType to control result handling.\n\nFile access is confined to the trigger working directory.\n\n"
+    description = """
+        Periodically polls a DuckDB database by executing a SQL query at the specified interval (default 60 seconds). \
+        Triggers a downstream flow execution when the query returns one or more rows. \
+        Supports parameterized queries and afterSQL for marking processed rows. Use fetchType to control result handling.
+
+        File access is confined to the trigger working directory.
+
+        """
         + DuckDbQueryInterface.SETTINGS_NOTE + "\n"
         + DuckDbQueryInterface.ALLOWED_PATHS_NOTE
 )

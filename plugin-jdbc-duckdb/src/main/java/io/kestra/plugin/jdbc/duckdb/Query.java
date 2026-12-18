@@ -39,8 +39,14 @@ import java.util.Map;
 @NoArgsConstructor
 @Schema(
     title = "Execute a single SQL query against DuckDB",
-    description = "Runs one SQL statement in DuckDB embedded analytical database. Supports reading from CSV, Parquet, and JSON files directly. Can work with in-memory databases or persistent database files. Supports parameterized queries, transactions with afterSQL, and all fetch modes. Can output the database file to internal storage."
-        + " File access is confined to the task working directory: relative paths in file functions and `COPY` resolve to the working directory, dynamically built paths must be absolute (for example `'{{ workingDir }}/file.csv'`), and an administrator can allow extra directories.\n\n"
+    description = """
+        Runs one SQL statement in DuckDB embedded analytical database. Supports reading from CSV, Parquet, and JSON files directly. \
+        Can work with in-memory databases or persistent database files. Supports parameterized queries, transactions with afterSQL, \
+        and all fetch modes. Can output the database file to internal storage. \
+        File access is confined to the task working directory: relative paths in file functions and `COPY` resolve to the working directory, \
+        dynamically built paths must be absolute (for example `'{{ workingDir }}/file.csv'`), and an administrator can allow extra directories.
+
+        """
         + DuckDbQueryInterface.SETTINGS_NOTE + "\n"
         + DuckDbQueryInterface.ALLOWED_PATHS_NOTE
 )

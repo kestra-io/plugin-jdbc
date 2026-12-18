@@ -171,6 +171,50 @@ class DuckDbSandboxTest {
     }
 
     @Test
+    void acceptsASingleCommunityExtensionWrittenAsAScalar() throws Exception {
+        var runContext = DuckDbPluginConfigurationSupport.withPluginConfiguration(
+            runContextFactory.of(Map.of()), "allowed-community-extensions", "missing_extension_for_test"
+        );
+
+        run(Kind.QUERY, runContext, "SELECT 1 AS value", List.of("missing_extension_for_test"));
+    }
+
+    @Test
+    void malformedCommunityExtensionAllowlistNamesTheSetting() {
+        var runContext = DuckDbPluginConfigurationSupport.withPluginConfiguration(
+            runContextFactory.of(Map.of()), "allowed-community-extensions", Map.of("h3", true)
+        );
+
+        var e = assertThrows(
+            IllegalArgumentException.class,
+            () -> run(Kind.QUERY, runContext, "SELECT 1 AS value", List.of("h3"))
+        );
+
+        assertThat(e.getMessage(), is("The `allowed-community-extensions` plugin configuration must be a list of extension names."));
+    }
+
+    @Test
+    void acceptsASingleAllowedPathWrittenAsAScalar() throws Exception {
+        var directory = Path.of(System.getProperty("java.io.tmpdir")).toRealPath();
+        var runContext = DuckDbPluginConfigurationSupport.withPluginConfiguration(
+            runContextFactory.of(Map.of()), "allowed-paths", directory.toString()
+        );
+
+        assertThat(DuckDbSandbox.adminAllowedPaths(runContext), is(List.of(directory)));
+    }
+
+    @Test
+    void malformedAllowedPathsNamesTheSetting() {
+        var runContext = DuckDbPluginConfigurationSupport.withPluginConfiguration(
+            runContextFactory.of(Map.of()), "allowed-paths", List.of("/data", 42)
+        );
+
+        var e = assertThrows(IllegalArgumentException.class, () -> DuckDbSandbox.adminAllowedPaths(runContext));
+
+        assertThat(e.getMessage(), is("The `allowed-paths` plugin configuration must be a list of directories."));
+    }
+
+    @Test
     void bundledExtensionsAreAllowedByDefault() throws Exception {
         run(Kind.QUERY, runContextFactory.of(Map.of()), "SELECT 1 AS value", DuckDbQueryInterface.DEFAULT_COMMUNITY_EXTENSIONS);
 
