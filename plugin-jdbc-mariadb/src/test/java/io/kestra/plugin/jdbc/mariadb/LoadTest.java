@@ -30,16 +30,17 @@ public class LoadTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        BASE_URL,
-        BASE_URL + "?allowLocalInfile=true",
-        BASE_URL + "?ALLOWLOCALINFILE=true",
-        BASE_URL + "?allowLocalInfile"
+        "",
+        "?allowLocalInfile=true",
+        "?ALLOWLOCALINFILE=true",
+        "?allowLocalInfile"
     })
-    void localInfileIsDisabled(String url) throws Exception {
+    void localInfileIsDisabled(String urlSuffix) throws Exception {
         var runContext = runContextFactory.of(ImmutableMap.of());
 
         runQuery(runContext, BASE_URL, "CREATE TABLE IF NOT EXISTS passwd (password TEXT)");
 
+        var url = "%s%s".formatted(BASE_URL, urlSuffix);
         var exception = assertThrows(SQLException.class, () -> runQuery(runContext, url, LOAD_PASSWD));
         assertEquals(ER_LOAD_DATA_LOCAL_INFILE_DISABLED, exception.getErrorCode(), exception.getMessage());
     }
@@ -47,7 +48,7 @@ public class LoadTest {
     @Test
     void driverConfigurationDisablesLocalInfile() throws Exception {
         var props = new Properties();
-        props.put("jdbc.url", BASE_URL + "?allowLocalInfile=true&ALLOWLOCALINFILE=true");
+        props.put("jdbc.url", "%s?allowLocalInfile=true&ALLOWLOCALINFILE=true".formatted(BASE_URL));
 
         var result = MariaDbUtils.createMariaDbProperties(props, false);
         var configuration = Configuration.parse((String) result.get("jdbc.url"), result);
