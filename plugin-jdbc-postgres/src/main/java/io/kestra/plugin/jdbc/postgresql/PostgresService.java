@@ -24,9 +24,21 @@ import java.security.Provider;
 import java.security.Security;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.Set;
 
 public abstract class PostgresService {
+    private static final Set<String> CLASS_LOADING_PARAMS = Set.of(
+        "socketfactory",
+        "sslfactory",
+        "sslhostnameverifier",
+        "sslpasswordcallback",
+        "authenticationpluginclassname",
+        "connectexecutor"
+    );
+
     public static void handleSsl(Properties properties, RunContext runContext, PostgresConnectionInterface conn) throws Exception {
+        rejectClassLoadingParams(properties.getProperty("jdbc.url"));
+
         if (conn.getSsl() != null && runContext.render(conn.getSsl()).as(Boolean.class).orElseThrow()) {
             properties.put("ssl", "true");
         }
@@ -50,6 +62,20 @@ public abstract class PostgresService {
 
         if (conn.getSslKeyPassword() != null) {
             properties.put("sslpassword", runContext.render(conn.getSslKeyPassword()).as(String.class).orElseThrow());
+        }
+    }
+
+    static void rejectClassLoadingParams(String url) {
+        int queryStart = url == null ? -1 : url.indexOf('?');
+        if (queryStart == -1) {
+            return;
+        }
+
+        for (String token : url.substring(queryStart + 1).split("&")) {
+            var name = token.substring(0, token.contains("=") ? token.indexOf('=') : token.length()).trim();
+            if (CLASS_LOADING_PARAMS.contains(name.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("The URL parameter `%s` is not allowed for security reasons. Remove it from the `url`.".formatted(name));
+            }
         }
     }
 
