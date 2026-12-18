@@ -3,9 +3,13 @@ package io.kestra.plugin.jdbc.mariadb;
 import io.micronaut.http.uri.UriBuilder;
 
 import java.net.URI;
+import java.util.Arrays;
 import java.util.Properties;
+import java.util.stream.Collectors;
 
 public abstract class MariaDbUtils {
+    private static final String ALLOW_LOCAL_INFILE = "allowLocalInfile";
+
     protected static Properties createMariaDbProperties(Properties props, boolean isMultiQuery) {
         URI url = URI.create((String) props.get("jdbc.url"));
         url = URI.create(url.getSchemeSpecificPart());
@@ -21,8 +25,23 @@ public abstract class MariaDbUtils {
             builder.queryParam("allowMultiQueries", true);
         }
 
-        props.put("jdbc.url", builder.build().toString());
+        props.put("jdbc.url", withoutAllowLocalInfile(builder.build().toString()));
+        // the driver enables LOCAL INFILE by default and URL parameters take precedence over properties
+        props.put(ALLOW_LOCAL_INFILE, "false");
 
         return props;
+    }
+
+    private static String withoutAllowLocalInfile(String url) {
+        int queryStart = url.indexOf('?');
+        if (queryStart < 0) {
+            return url;
+        }
+
+        String query = Arrays.stream(url.substring(queryStart + 1).split("&"))
+            .filter(param -> !param.split("=", 2)[0].equalsIgnoreCase(ALLOW_LOCAL_INFILE))
+            .collect(Collectors.joining("&"));
+
+        return query.isEmpty() ? url.substring(0, queryStart) : url.substring(0, queryStart + 1) + query;
     }
 }
