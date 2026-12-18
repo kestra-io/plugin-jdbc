@@ -8,12 +8,10 @@ import io.kestra.core.models.annotations.PluginProperty;
 import io.kestra.core.models.executions.metrics.Counter;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.common.FetchType;
-import io.kestra.core.models.tasks.runners.PluginUtilsService;
 import io.kestra.core.runners.RunContext;
 import io.kestra.plugin.jdbc.AbstractCellConverter;
 import io.kestra.plugin.jdbc.AbstractJdbcQuery;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,11 +19,9 @@ import lombok.ToString;
 import lombok.experimental.SuperBuilder;
 import org.mariadb.jdbc.Driver;
 
-import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.ZoneId;
-import java.util.Map;
 import java.util.Properties;
 
 @SuperBuilder
@@ -35,7 +31,9 @@ import java.util.Properties;
 @NoArgsConstructor
 @Schema(
     title = "Execute a single SQL query against MariaDB",
-    description = "Runs one SQL statement and fetches results. Supports parameterized queries, transactions with afterSQL, and multiple fetch modes (FETCH, FETCH_ONE, STORE). Default fetchSize is 10,000 rows for STORE mode. Supports LOAD DATA LOCAL INFILE via inputFile property for efficient CSV loading."
+    description = """
+        Runs one SQL statement and fetches results. Supports parameterized queries, transactions with afterSQL, and multiple fetch modes (FETCH, FETCH_ONE, STORE). Default fetchSize is 10,000 rows for STORE mode. LOAD DATA LOCAL INFILE is disabled, and an `allowLocalInfile` URL parameter is ignored.
+        """
 )
 @Plugin(
     examples = {
@@ -55,34 +53,6 @@ import java.util.Properties;
                     sql: select * from mariadb_types
                     fetchType: FETCH_ONE
                 """
-        ),
-        @Example(
-            title = "Load a csv file into a Mariadb table.",
-            full = true,
-            code = """
-                id: mariadb_query
-                namespace: company.team
-
-                tasks:
-                  - id: http_download
-                    type: io.kestra.plugin.core.http.Download
-                    uri: https://huggingface.co/datasets/kestra/datasets/raw/main/csv/products.csv
-
-                  - id: query
-                    type: io.kestra.plugin.jdbc.mariadb.Query
-                    url: jdbc:mariadb://127.0.0.1:3306/products?allowLoadLocalInfile=true
-                    username: mariadb_user
-                    password: "{{ secret('MARIADB_PASSWORD') }}"
-                    inputFile: "{{ outputs.http_download.uri }}"
-                    sql: |
-                      LOAD DATA LOCAL INFILE '{{ inputFile }}'
-                      INTO TABLE products
-                      FIELDS TERMINATED BY ','
-                      ENCLOSED BY '"'
-                      LINES TERMINATED BY '\\n'
-                      IGNORE 1 ROWS;
-                    fetchType: NONE
-                """
         )
     },
     metrics = {
@@ -96,14 +66,23 @@ import java.util.Properties;
 )
 public class Query extends AbstractJdbcQuery implements MariaDbConnectionInterface {
     @Schema(
-        title = "Input file for LOAD DATA LOCAL INFILE operations",
-        description = "URI to a file in Kestra's internal storage (kestra://). Used with MariaDB's LOAD DATA LOCAL INFILE statement to efficiently load CSV or delimited files into tables"
+        title = "Deprecated: no longer supported",
+        description = """
+            LOAD DATA LOCAL INFILE is disabled for security reasons, so setting this property fails the task.
+            Use `io.kestra.plugin.jdbc.mysql.Query` with `inputFile` or `io.kestra.plugin.jdbc.mysql.Batch` instead.
+            """
     )
     @PluginProperty(dynamic = true, group = "source")
+    @Deprecated
     protected String inputFile;
 
-    @Getter(AccessLevel.NONE)
-    protected transient Path workingDirectory;
+    @Override
+    public Output run(RunContext runContext) throws Exception {
+        if (inputFile != null) {
+            throw new IllegalArgumentException(MariaDbUtils.INPUT_FILE_UNSUPPORTED);
+        }
+        return super.run(runContext);
+    }
 
     @Override
     protected AbstractCellConverter getCellConverter(ZoneId zoneId) {
@@ -126,23 +105,5 @@ public class Query extends AbstractJdbcQuery implements MariaDbConnectionInterfa
     @Override
     protected Integer getFetchSize(RunContext runContext) throws IllegalVariableEvaluationException {
         return runContext.render(this.fetchSize).as(Integer.class).orElse(10000);
-    }
-
-    @Override
-    public AbstractJdbcQuery.Output run(RunContext runContext) throws Exception {
-        this.workingDirectory = runContext.workingDir().path();
-
-        if (this.inputFile != null) {
-            PluginUtilsService.createInputFiles(
-                runContext,
-                workingDirectory,
-                Map.of("inputFile", this.inputFile),
-                additionalVars
-            );
-        }
-
-        additionalVars.put("inputFile", workingDirectory.toAbsolutePath().resolve("inputFile").toString());
-
-        return super.run(runContext);
     }
 }
