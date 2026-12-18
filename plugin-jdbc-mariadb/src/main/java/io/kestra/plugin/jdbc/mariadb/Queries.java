@@ -97,6 +97,14 @@ public class Queries extends AbstractJdbcQueries implements MariaDbConnectionInt
     protected String inputFile;
 
     @Override
+    public MultiQueryOutput run(RunContext runContext) throws Exception {
+        if (inputFile != null) {
+            throw new IllegalArgumentException("The `inputFile` property is no longer supported because LOAD DATA LOCAL INFILE is disabled for security reasons. Remove it from the task.");
+        }
+        return super.run(runContext);
+    }
+
+    @Override
     protected boolean backslashEscapesInLiterals() {
         return true;
     }

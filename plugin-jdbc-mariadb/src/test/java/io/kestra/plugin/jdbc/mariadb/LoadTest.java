@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.sql.SQLException;
 
 import static io.kestra.core.models.tasks.common.FetchType.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @KestraTest
@@ -36,6 +37,22 @@ public class LoadTest {
         runQuery(runContext, "jdbc:mariadb://127.0.0.1:64791/kestra", "CREATE TABLE IF NOT EXISTS passwd (password TEXT)");
 
         assertThrows(SQLException.class, () -> runQuery(runContext, "jdbc:mariadb://127.0.0.1:64791/kestra?ALLOWLOCALINFILE=true", LOAD_PASSWD));
+    }
+
+    @Test
+    void inputFileIsRejected() {
+        RunContext runContext = runContextFactory.of(ImmutableMap.of());
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> Query.builder()
+            .url(Property.ofValue("jdbc:mariadb://127.0.0.1:64791/kestra"))
+            .username(Property.ofValue("root"))
+            .password(Property.ofValue("mariadb_passwd"))
+            .inputFile("{{ inputs.file }}")
+            .sql(Property.ofValue("SELECT 1"))
+            .build()
+            .run(runContext));
+
+        assertEquals("The `inputFile` property is no longer supported because LOAD DATA LOCAL INFILE is disabled for security reasons. Remove it from the task.", exception.getMessage());
     }
 
     private void runQuery(RunContext runContext, String url, String sql) throws Exception {
