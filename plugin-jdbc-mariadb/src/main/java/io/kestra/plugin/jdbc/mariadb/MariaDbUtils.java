@@ -1,8 +1,10 @@
 package io.kestra.plugin.jdbc.mariadb;
 
 import io.micronaut.http.uri.UriBuilder;
+import org.mariadb.jdbc.Configuration;
 
 import java.net.URI;
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Properties;
 import java.util.stream.Collectors;
@@ -12,7 +14,7 @@ public abstract class MariaDbUtils {
 
     private static final String ALLOW_LOCAL_INFILE = "allowLocalInfile";
 
-    protected static Properties createMariaDbProperties(Properties props, boolean isMultiQuery) {
+    protected static Properties createMariaDbProperties(Properties props, boolean isMultiQuery) throws SQLException {
         var url = URI.create((String) props.get("jdbc.url"));
         url = URI.create(url.getSchemeSpecificPart());
 
@@ -30,6 +32,11 @@ public abstract class MariaDbUtils {
         props.put("jdbc.url", withoutAllowLocalInfile(builder.build().toString()));
         // the driver enables LOCAL INFILE by default and URL parameters take precedence over properties
         props.put(ALLOW_LOCAL_INFILE, "false");
+
+        // fail closed if the driver still enables it, e.g. through an option alias added in a newer version
+        if (Configuration.parse((String) props.get("jdbc.url"), props).allowLocalInfile()) {
+            throw new IllegalArgumentException("LOAD DATA LOCAL INFILE cannot be enabled for security reasons. Remove the option that enables it from the `url`.");
+        }
 
         return props;
     }

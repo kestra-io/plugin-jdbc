@@ -33,7 +33,8 @@ public class LoadTest {
         "",
         "?allowLocalInfile=true",
         "?ALLOWLOCALINFILE=true",
-        "?allowLocalInfile"
+        "?allowLocalInfile",
+        "?allowLoadLocalInfile=true"
     })
     void localInfileIsDisabled(String urlSuffix) throws Exception {
         var runContext = runContextFactory.of(ImmutableMap.of());
