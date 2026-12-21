@@ -247,16 +247,19 @@ subprojects { Project subproject ->
         archiveClassifier.set(null)
         mergeServiceFiles()
 
-        // The Kestra image is glibc Linux (amd64/arm64): natives for other platforms can never be loaded.
-        exclude("**/*.dll", "**/*.dylib", "**/*.jnilib")
-        exclude("libduckdb_java.so_macos*", "libduckdb_java.so_windows*")
-        exclude("META-INF/native/*osx*", "META-INF/native/*macos*", "META-INF/native/*windows*", "META-INF/native/*kqueue*")
-        exclude("minicore/*musl*", "minicore/*aix*")
-        exclude("aix/**", "win/**", "darwin/**", "freebsd/**")
-        exclude("linux/arm/**", "linux/i386/**", "linux/loongarch64/**", "linux/mips64/**",
-            "linux/ppc64/**", "linux/ppc64le/**", "linux/riscv64/**", "linux/s390x/**")
-        // Vite build stats, never read at runtime (the host reads plugin-ui/manifest.json and plugin-ui.js).
-        exclude("plugin-ui/mf-stats.json")
+        // Only the modules of kestra-ee#13543 (JAR size): others keep their cross-platform natives.
+        if (subproject.name in ["plugin-jdbc-snowflake", "plugin-jdbc-duckdb", "plugin-jdbc-pinot", "plugin-jdbc-arrow-flight"]) {
+            // The Kestra image is glibc Linux (amd64/arm64): natives for other platforms can never be loaded.
+            exclude("**/*.dll", "**/*.dylib", "**/*.jnilib")
+            exclude("libduckdb_java.so_macos*", "libduckdb_java.so_windows*")
+            exclude("META-INF/native/*osx*", "META-INF/native/*macos*", "META-INF/native/*windows*", "META-INF/native/*kqueue*")
+            exclude("minicore/*musl*", "minicore/*aix*")
+            exclude("aix/**", "win/**", "darwin/**", "freebsd/**")
+            exclude("linux/arm/**", "linux/i386/**", "linux/loongarch64/**", "linux/mips64/**",
+                "linux/ppc64/**", "linux/ppc64le/**", "linux/riscv64/**", "linux/s390x/**")
+            // Vite build stats, never read at runtime (the host reads plugin-ui/manifest.json and plugin-ui.js).
+            exclude("plugin-ui/mf-stats.json")
+        }
     }
 
     tasks.withType(GenerateModuleMetadata).configureEach {
