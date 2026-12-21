@@ -147,7 +147,7 @@ import lombok.experimental.SuperBuilder;
 )
 public class ChDB extends Task implements RunnableTask<ChDB.Output>, NamespaceFilesInterface, InputFilesInterface {
 
-    public static final String DEFAULT_IMAGE = "clickhouse/clickhouse-server:latest";
+    public static final String DEFAULT_IMAGE = "clickhouse/clickhouse-server:26.8.71.3";
 
     private static final ObjectMapper JSON_MAPPER = JacksonMapper.ofJson();
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
@@ -201,7 +201,7 @@ public class ChDB extends Task implements RunnableTask<ChDB.Output>, NamespaceFi
 
     @Schema(
         title = "The container image with clickhouse-local",
-        description = "Defaults to the official ClickHouse server image, which includes `clickhouse-local`."
+        description = "Defaults to a pinned version of the official ClickHouse server image, which includes `clickhouse-local`. A custom image must provide `/bin/sh`."
     )
     @PluginProperty(dynamic = true, group = "execution")
     @Builder.Default

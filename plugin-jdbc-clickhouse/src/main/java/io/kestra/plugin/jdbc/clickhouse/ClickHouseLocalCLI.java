@@ -61,7 +61,7 @@ import static io.kestra.core.utils.Rethrow.throwFunction;
 )
 public class ClickHouseLocalCLI extends Task implements RunnableTask<ScriptOutput>, NamespaceFilesInterface, InputFilesInterface, OutputFilesInterface {
 
-	public static final String DEFAULT_IMAGE = "clickhouse/clickhouse-server:latest";
+	public static final String DEFAULT_IMAGE = "clickhouse/clickhouse-server:26.8.71.3";
 
 	@Schema(
 		title = "The commands to run before main list of commands"
@@ -91,7 +91,8 @@ public class ClickHouseLocalCLI extends Task implements RunnableTask<ScriptOutpu
 	private TaskRunner<?> taskRunner = Docker.instance();
 
 	@Schema(
-		title = "The Clickhouse container image"
+		title = "The Clickhouse container image",
+		description = "Defaults to a pinned version of the official ClickHouse server image."
 	)
 	@PluginProperty(dynamic =true, group = "execution")
 	@Builder.Default
