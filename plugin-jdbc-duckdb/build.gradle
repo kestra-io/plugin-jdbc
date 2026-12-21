@@ -129,7 +129,7 @@ jar {
 }
 
 dependencies {
-    implementation("org.duckdb:duckdb_jdbc:2.0.0.1")
+    implementation("org.duckdb:duckdb_jdbc:2.0.1.0")
     implementation project(':plugin-jdbc')
 
     testImplementation project(path: ':plugin-jdbc', configuration: 'testOutput')
