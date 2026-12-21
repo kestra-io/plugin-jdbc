@@ -246,6 +246,17 @@ subprojects { Project subproject ->
     shadowJar {
         archiveClassifier.set(null)
         mergeServiceFiles()
+
+        // The Kestra image is glibc Linux (amd64/arm64): natives for other platforms can never be loaded.
+        exclude("**/*.dll", "**/*.dylib", "**/*.jnilib")
+        exclude("libduckdb_java.so_macos*", "libduckdb_java.so_windows*")
+        exclude("META-INF/native/*osx*", "META-INF/native/*macos*", "META-INF/native/*windows*", "META-INF/native/*kqueue*")
+        exclude("minicore/*musl*", "minicore/*aix*")
+        exclude("aix/**", "win/**", "darwin/**", "freebsd/**")
+        exclude("linux/arm/**", "linux/i386/**", "linux/loongarch64/**", "linux/mips64/**",
+            "linux/ppc64/**", "linux/ppc64le/**", "linux/riscv64/**", "linux/s390x/**")
+        // Vite build stats, read by nothing at runtime (mf-manifest.json is the one the host uses).
+        exclude("plugin-ui/mf-stats.json")
     }
 
     tasks.withType(GenerateModuleMetadata).configureEach {
