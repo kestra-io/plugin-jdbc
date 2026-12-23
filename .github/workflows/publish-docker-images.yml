@@ -56,14 +56,43 @@ jobs:
       - id: image-tag  # example output: "ghcr.io/kestra-io/pydata:latest"
         run: |
           export IMAGE=$(basename ${{ matrix.image }} .Dockerfile)
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
           echo "image_url=ghcr.io/kestra-io/$IMAGE:latest" >> $GITHUB_OUTPUT
+          echo "dated_url=ghcr.io/kestra-io/$IMAGE:$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
           echo "file=${{ matrix.image }}" >> $GITHUB_OUTPUT
+
+      - name: Build Docker image for smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: ${{ steps.image-tag.outputs.image_url }}
+          file: ${{ steps.image-tag.outputs.file }}
+          platforms: linux/amd64
+
+      - name: Smoke test
+        if: steps.image-tag.outputs.image == 'snowflake-cli'
+        env:
+          IMAGE_URL: ${{ steps.image-tag.outputs.image_url }}
+        run: |
+          docker run --rm "$IMAGE_URL" snow --version
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
         with:
           context: .
           push: true
-          tags: ${{ steps.image-tag.outputs.image_url }}
+          tags: |
+            ${{ steps.image-tag.outputs.image_url }}
+            ${{ steps.image-tag.outputs.dated_url }}
           file: ${{ steps.image-tag.outputs.file }}
           platforms: linux/amd64,linux/arm64
+
+      - name: Keep the last 4 dated images
+        uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1.3.0
+        with:
+          package: ${{ steps.image-tag.outputs.image }}
+          keep-n-tagged: 4
+          exclude-tags: latest
+          delete-untagged: true
+          dry-run: true
