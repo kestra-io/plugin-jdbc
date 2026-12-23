@@ -9,36 +9,30 @@ on:
       - dockerfiles/*
     branches:
       - main
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
 
 jobs:
   changes:
-    name: Dockerfile changes
+    name: List Dockerfiles
     runs-on: ubuntu-latest
     outputs:
-      dockerfiles: ${{ steps.filter.outputs.dockerfiles_files }}
-      dockerfiles_changed: ${{ steps.filter.outputs.dockerfiles }}
+      dockerfiles: ${{ steps.list.outputs.dockerfiles }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-      - uses: dorny/paths-filter@v4
-        id: filter
-        with:
-          list-files: json
-          filters: |
-            dockerfiles:
-              - added|modified: 'dockerfiles/*.Dockerfile'
-      - name: Generate Markdown Summary
-        run: |
-          echo New/modified Dockerfiles: ${{ steps.filter.outputs.dockerfiles_files }} >> $GITHUB_STEP_SUMMARY
+      - id: list
+        run: echo "dockerfiles=$(find dockerfiles -maxdepth 1 -name '*.Dockerfile' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
 
   ghcr:
     needs: [changes]
-    if: ${{ needs.changes.outputs.dockerfiles_changed == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     strategy:
+      fail-fast: false
       matrix:
         image: ${{ fromJson(needs.changes.outputs.dockerfiles) }}
     steps:
