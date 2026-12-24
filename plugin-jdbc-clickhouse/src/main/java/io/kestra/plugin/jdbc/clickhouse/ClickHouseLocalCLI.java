@@ -21,7 +21,6 @@ import lombok.experimental.SuperBuilder;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static io.kestra.core.utils.Rethrow.throwFunction;
 
@@ -117,7 +116,7 @@ public class ClickHouseLocalCLI extends Task implements RunnableTask<ScriptOutpu
 			.withWarningOnStdErr(true)
 			.withTaskRunner(this.taskRunner)
 			.withContainerImage(this.containerImage)
-			.withEnv(Optional.ofNullable(env).orElse(new HashMap<>()))
+			.withEnv(this.env == null ? new HashMap<>() : runContext.renderMap(this.env))
 			.withNamespaceFiles(namespaceFiles)
 			.withInputFiles(inputFiles)
 			.withOutputFiles(renderedOutputFiles.isEmpty() ? null : renderedOutputFiles)
