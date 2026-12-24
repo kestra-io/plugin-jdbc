@@ -293,7 +293,7 @@ public abstract class AbstractJdbcBatch extends Task implements RunnableTask<Abs
         }
 
         if (rSql == null && !columnsToUse.isEmpty()) {
-            rSql = constructInsertStatement(runContext, rTable, columnsToUse);
+            rSql = constructInsertStatement(rTable, columnsToUse);
         }
 
         return new BatchConfig(
@@ -315,10 +315,10 @@ public abstract class AbstractJdbcBatch extends Task implements RunnableTask<Abs
             .build();
     }
 
-    private String constructInsertStatement(RunContext runContext, String table, List<String> columns) throws IllegalVariableEvaluationException {
+    private String constructInsertStatement(String table, List<String> columns) {
         return String.format(
             "INSERT INTO %s (%s) VALUES (%s)",
-            runContext.render(table),
+            table,
             String.join(", ", columns),
             String.join(", ", Collections.nCopies(columns.size(), "?"))
         );

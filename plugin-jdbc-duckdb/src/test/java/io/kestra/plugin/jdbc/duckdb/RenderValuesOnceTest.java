@@ -120,7 +120,7 @@ class RenderValuesOnceTest {
     private void outputFilePathIsNotRendered(Kind kind) throws Exception {
         var runContext = runContextFactory.of(Map.of("data", EXPRESSION));
         var outputFiles = Property.<List<String>>ofExpression("[\"{{ data }}\"]");
-        var sql = Property.<String>ofExpression("COPY (SELECT 1 AS id) TO '{{ outputFiles[data] }}';");
+        var sql = Property.<String>ofExpression("COPY (SELECT 1 AS id) TO '{{ outputFiles[data] }}' (FORMAT CSV, HEADER);");
 
         var uploaded = switch (kind) {
             case QUERY -> Query.builder()
@@ -136,6 +136,9 @@ class RenderValuesOnceTest {
         };
 
         assertThat(uploaded, hasKey(EXPRESSION));
+        try (var content = runContext.storage().getFile(uploaded.get(EXPRESSION))) {
+            assertThat(new String(content.readAllBytes(), StandardCharsets.UTF_8), is("id\n1\n"));
+        }
     }
 
     private Result run(Kind kind, RunContext runContext, Object inputFiles, String sql) throws Exception {
