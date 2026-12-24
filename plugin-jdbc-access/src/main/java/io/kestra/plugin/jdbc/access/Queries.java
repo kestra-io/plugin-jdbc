@@ -210,11 +210,10 @@ public class Queries extends AbstractJdbcQueries implements AccessQueryInterface
             this.databaseFile = workingDirectory.resolve(fileName).normalize();
 
             if (rAccessFile.isPresent()) {
-                PluginUtilsService.createInputFiles(
+                PluginUtilsService.createInputFilesRaw(
                     runContext,
                     workingDirectory,
-                    Map.of(fileName, rAccessFile.get()),
-                    additionalVars
+                    Map.of(fileName, rAccessFile.get())
                 );
             }
         } else {
@@ -249,7 +248,7 @@ public class Queries extends AbstractJdbcQueries implements AccessQueryInterface
         var uploaded = new HashMap<String, URI>();
         if (outputFilesMap != null) {
             outputFilesMap.forEach(throwBiConsumer((k, v) ->
-                uploaded.put(k, runContext.storage().putFile(new File(runContext.render(v, additionalVars))))));
+                uploaded.put(k, runContext.storage().putFile(new File(v)))));
         }
 
         var output = Output.builder()

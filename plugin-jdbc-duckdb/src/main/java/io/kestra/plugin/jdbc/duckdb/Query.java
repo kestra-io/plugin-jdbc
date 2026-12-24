@@ -349,24 +349,23 @@ public class Query extends AbstractJdbcQuery implements DuckDbQueryInterface {
         // inputFiles
         Map<String, String> finalInputFiles = null;
         if (this.inputFiles != null) {
-            finalInputFiles = PluginUtilsService.transformInputFiles(runContext, this.inputFiles);
+            finalInputFiles = PluginUtilsService.transformInputFiles(runContext, additionalVars, this.inputFiles);
 
-            PluginUtilsService.createInputFiles(
+            // Raw: names and contents are rendered above, rendering again would evaluate expressions held by their values
+            PluginUtilsService.createInputFilesRaw(
                 runContext,
                 workingDirectory,
-                finalInputFiles,
-                additionalVars
+                finalInputFiles
             );
         }
 
         // Read database from URI and put it into workingDir
         if (this.databaseUri != null) {
             String dbName = IdUtils.create();
-            PluginUtilsService.createInputFiles(
+            PluginUtilsService.createInputFilesRaw(
                 runContext,
                 workingDirectory,
-                Map.of(dbName, runContext.render(this.databaseUri).as(String.class).orElseThrow()),
-                additionalVars
+                Map.of(dbName, runContext.render(this.databaseUri).as(String.class).orElseThrow())
             );
             this.databaseFile = Path.of(workingDirectory + "/" + dbName);
             this.url = Property.ofValue(DEFAULT_URL + this.databaseFile.toAbsolutePath());
@@ -416,7 +415,6 @@ public class Query extends AbstractJdbcQuery implements DuckDbQueryInterface {
             workingDirectory,
             this.databaseFile,
             outputFiles,
-            additionalVars,
             snapshot,
             this.maxCapturedFiles,
             this.maxCapturedBytes
