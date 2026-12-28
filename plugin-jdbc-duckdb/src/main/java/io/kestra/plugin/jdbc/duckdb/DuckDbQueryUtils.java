@@ -50,7 +50,6 @@ abstract class DuckDbQueryUtils {
         Path workingDirectory,
         Path databaseFile,
         Map<String, String> explicitOutputFiles,
-        Map<String, Object> additionalVars,
         Map<Path, FileMetadata> snapshot,
         Property<Integer> maxCapturedFiles,
         Property<Long> maxCapturedBytes
@@ -60,7 +59,7 @@ abstract class DuckDbQueryUtils {
 
         if (explicitOutputFiles != null) {
             explicitOutputFiles.forEach(throwBiConsumer((k, v) -> {
-                var file = new File(runContext.render(v, additionalVars));
+                var file = new File(v);
                 uploaded.put(k, runContext.storage().putFile(file));
                 explicitOutputFilePaths.add(file.toPath().toAbsolutePath());
             }));
