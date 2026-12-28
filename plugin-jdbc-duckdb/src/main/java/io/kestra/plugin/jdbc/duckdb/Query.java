@@ -252,24 +252,23 @@ public class Query extends AbstractJdbcQuery implements DuckDbQueryInterface {
 
         // inputFiles
         if (this.inputFiles != null) {
-            Map<String, String> finalInputFiles = PluginUtilsService.transformInputFiles(runContext, this.inputFiles);
+            Map<String, String> finalInputFiles = PluginUtilsService.transformInputFiles(runContext, additionalVars, this.inputFiles);
 
-            PluginUtilsService.createInputFiles(
+            // Raw: names and contents are rendered above, rendering again would evaluate expressions held by their values
+            PluginUtilsService.createInputFilesRaw(
                 runContext,
                 workingDirectory,
-                finalInputFiles,
-                additionalVars
+                finalInputFiles
             );
         }
 
         // Read database from URI and put it into workingDir
         if (this.databaseUri != null) {
             String dbName = IdUtils.create();
-            PluginUtilsService.createInputFiles(
+            PluginUtilsService.createInputFilesRaw(
                 runContext,
                 workingDirectory,
-                Map.of(dbName, runContext.render(this.databaseUri).as(String.class).orElseThrow()),
-                additionalVars
+                Map.of(dbName, runContext.render(this.databaseUri).as(String.class).orElseThrow())
             );
             this.databaseFile = Path.of(workingDirectory + "/" + dbName);
             this.url = Property.ofValue(DEFAULT_URL + this.databaseFile.toAbsolutePath());
@@ -314,7 +313,7 @@ public class Query extends AbstractJdbcQuery implements DuckDbQueryInterface {
 
         if (outputFiles != null) {
             outputFiles
-                .forEach(throwBiConsumer((k, v) -> uploaded.put(k, runContext.storage().putFile(new File(runContext.render(v, additionalVars))))));
+                .forEach(throwBiConsumer((k, v) -> uploaded.put(k, runContext.storage().putFile(new File(v)))));
         }
 
         // Create and output DB URI

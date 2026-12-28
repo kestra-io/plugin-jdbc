@@ -223,11 +223,10 @@ public class Query extends AbstractJdbcQuery implements SqliteQueryInterface {
             this.databaseFile = workingDirectory.resolve(fileName).normalize();
 
             if (rSqliteFile.isPresent()) {
-                PluginUtilsService.createInputFiles(
+                PluginUtilsService.createInputFilesRaw(
                     runContext,
                     workingDirectory,
-                    Map.of(fileName, rSqliteFile.get()),
-                    additionalVars
+                    Map.of(fileName, rSqliteFile.get())
                 );
             }
         } else {
@@ -261,7 +260,7 @@ public class Query extends AbstractJdbcQuery implements SqliteQueryInterface {
         Map<String, URI> uploaded = new HashMap<>();
         if (outputFilesMap != null) {
             outputFilesMap.forEach(throwBiConsumer((k, v) ->
-                uploaded.put(k, runContext.storage().putFile(new File(runContext.render(v, additionalVars))))));
+                uploaded.put(k, runContext.storage().putFile(new File(v)))));
         }
 
         return Output.builder()

@@ -208,11 +208,10 @@ public class Queries extends AbstractJdbcQueries implements SqliteQueryInterface
 
             // If sqliteFile is provided, download it under the expected fileName in working directory
             if (rSqliteFile.isPresent()) {
-                PluginUtilsService.createInputFiles(
+                PluginUtilsService.createInputFilesRaw(
                     runContext,
                     workingDirectory,
-                    Map.of(fileName, rSqliteFile.get()),
-                    additionalVars
+                    Map.of(fileName, rSqliteFile.get())
                 );
             }
         } else {
@@ -251,7 +250,7 @@ public class Queries extends AbstractJdbcQueries implements SqliteQueryInterface
         Map<String, URI> uploaded = new HashMap<>();
         if (outputFilesMap != null) {
             outputFilesMap.forEach(throwBiConsumer((k, v) ->
-                uploaded.put(k, runContext.storage().putFile(new File(runContext.render(v, additionalVars))))));
+                uploaded.put(k, runContext.storage().putFile(new File(v)))));
         }
 
         return Output.builder()

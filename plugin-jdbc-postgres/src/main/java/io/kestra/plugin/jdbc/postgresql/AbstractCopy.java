@@ -190,7 +190,7 @@ public abstract class AbstractCopy extends Task implements PostgresConnectionInt
                 sql.add("(" + String.join(", ", columnsValue) + ")");
             }
         } else {
-            sql.add("(" + runContext.render(query) + ")");
+            sql.add("(" + query + ")");
         }
 
         sql.add(dest);
