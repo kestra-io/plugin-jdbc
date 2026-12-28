@@ -1,0 +1,24 @@
+project.description = 'Access Apache IoTDB databases using Kestra\'s JDBC plugin integration.'
+
+jar {
+    manifest {
+        attributes(
+            "X-Kestra-Name": project.name,
+            "X-Kestra-Title": "Apache IoTDB",
+            "X-Kestra-Group": project.group + ".jdbc.iotdb",
+            "X-Kestra-Description": project.description,
+            "X-Kestra-Version": project.version
+        )
+    }
+}
+
+dependencies {
+    jdbcDriver 'org.apache.iotdb:iotdb-jdbc:2.0.12'
+    implementation project(':plugin-jdbc')
+    testImplementation project(path: ':plugin-jdbc', configuration: 'testOutput')
+    testRuntimeOnly project(path: ':plugin-jdbc', configuration: 'shadow')
+    testImplementation 'org.testcontainers:testcontainers:2.0.5'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter:2.0.5'
+    testImplementation 'org.junit.jupiter:junit-jupiter-api'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine'
+}
