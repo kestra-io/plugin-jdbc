@@ -43,6 +43,7 @@
     "Query"
   ],
   "iotdb": [
+    "Batch",
     "Queries",
     "Query"
   ],

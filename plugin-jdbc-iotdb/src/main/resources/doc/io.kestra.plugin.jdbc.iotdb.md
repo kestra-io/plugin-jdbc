@@ -75,6 +75,34 @@ tasks:
     fetchType: FETCH
 ```
 
+### Batch
+
+`Batch` reads ION-formatted rows from Kestra internal storage and inserts them with a prepared INSERT in JDBC batches. Use the `from` property for the input file, a parameterized INSERT statement, and `columns` ordered like the `?` placeholders. Data is sent in chunks of 1,000 rows by default; set `chunk` to change the batch size. The target table must exist before the task runs.
+
+```yaml
+id: iotdb_batch
+namespace: company.team
+
+tasks:
+  - id: extract
+    type: io.kestra.plugin.jdbc.iotdb.Query
+    url: jdbc:iotdb://127.0.0.1:6667/?sql_dialect=table
+    username: "{{ secret('IOTDB_USERNAME') }}"
+    password: "{{ secret('IOTDB_PASSWORD') }}"
+    sql: SELECT time, device, temperature, note FROM readings
+    fetchType: STORE
+
+  - id: insert
+    type: io.kestra.plugin.jdbc.iotdb.Batch
+    from: "{{ outputs.extract.uri }}"
+    url: jdbc:iotdb://127.0.0.1:6667/?sql_dialect=table
+    username: "{{ secret('IOTDB_USERNAME') }}"
+    password: "{{ secret('IOTDB_PASSWORD') }}"
+    sql: INSERT INTO readings_archive (time, device, temperature, note) VALUES (?, ?, ?, ?)
+    columns: [time, device, temperature, note]
+    chunk: 1000
+```
+
 ## Triggers
 
 `Trigger` polls a query at the configured interval and starts a flow when rows are returned. It accepts the same connection properties as `Query`, plus `interval`, `fetchType`, and optional `afterSQL`.

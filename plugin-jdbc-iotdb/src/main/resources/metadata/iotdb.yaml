@@ -2,8 +2,8 @@ group: io.kestra.plugin.jdbc.iotdb
 name: "iotdb"
 title: "Apache IoTDB"
 
-description: "Tasks that query Apache IoTDB through its official JDBC driver."
-body: "Use these tasks to run single or multiple SQL statements, or trigger flows from query results, on Apache IoTDB. Provide an IoTDB JDBC URL, credentials, and SQL; use the URL's sql_dialect parameter to select the tree or table model."
+description: "Tasks that query and batch load Apache IoTDB through its official JDBC driver."
+body: "Use these tasks to run single or multiple SQL statements, bulk insert rows from ION data, or trigger flows from query results on Apache IoTDB. Provide an IoTDB JDBC URL, credentials, and SQL; use the URL's sql_dialect parameter to select the tree or table model."
 videos: []
 createdBy: "Kestra Core Team"
 managedBy: "Kestra Core Team"

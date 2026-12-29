@@ -135,6 +135,7 @@ Infrastructure dependencies (Docker Compose services):
 - `io.kestra.plugin.jdbc.hana.Trigger`
 **plugin-jdbc-iotdb:**
 
+- `io.kestra.plugin.jdbc.iotdb.Batch`
 - `io.kestra.plugin.jdbc.iotdb.Queries`
 - `io.kestra.plugin.jdbc.iotdb.Query`
 - `io.kestra.plugin.jdbc.iotdb.Trigger`
