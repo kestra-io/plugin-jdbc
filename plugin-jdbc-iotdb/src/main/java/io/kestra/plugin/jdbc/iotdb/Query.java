@@ -82,6 +82,15 @@ import java.time.ZoneId;
 )
 public class Query extends AbstractJdbcQuery implements IotdbConnectionInterface {
     @Override
+    protected Object adaptParameterValue(
+        RunContext runContext,
+        Connection connection,
+        Object value
+    ) throws SQLException, IllegalVariableEvaluationException {
+        return IotdbTimestampSupport.adaptParameterValue(connection, value, this.zoneId(runContext));
+    }
+
+    @Override
     protected boolean executePreparedStatement(PreparedStatement statement, String sql) throws SQLException {
         return IotdbQuerySupport.executePreparedStatement(statement, sql);
     }

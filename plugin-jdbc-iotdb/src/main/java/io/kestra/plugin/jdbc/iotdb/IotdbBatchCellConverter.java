@@ -10,13 +10,9 @@ import java.sql.PreparedStatement;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.sql.Types;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.UUID;
 
 public class IotdbBatchCellConverter extends IotdbCellConverter {
@@ -35,52 +31,46 @@ public class IotdbBatchCellConverter extends IotdbCellConverter {
         if (value == null) {
             Integer sqlType = parameterType.getType(index);
             ps.setNull(index, sqlType != null ? sqlType : Types.NULL);
-        } else if (value instanceof String string) {
-            ps.setString(index, string);
-        } else if (value instanceof Boolean bool) {
-            ps.setBoolean(index, bool);
-        } else if (value instanceof Byte || value instanceof Short || value instanceof Integer) {
-            ps.setInt(index, ((Number) value).intValue());
-        } else if (value instanceof Long number) {
-            ps.setLong(index, number);
-        } else if (value instanceof BigInteger number) {
-            ps.setLong(index, number.longValueExact());
-        } else if (value instanceof Float number) {
-            ps.setFloat(index, number);
-        } else if (value instanceof Double number) {
-            ps.setDouble(index, number);
-        } else if (value instanceof BigDecimal number) {
-            ps.setDouble(index, number.doubleValue());
-        } else if (value instanceof byte[] bytes) {
-            ps.setBytes(index, bytes);
-        } else if (value instanceof Timestamp timestamp) {
+            return ps;
+        }
+
+        Object timestampValue = IotdbTimestampSupport.adaptParameterValue(connection, value, zoneId);
+        if (timestampValue instanceof Timestamp timestamp) {
             ps.setTimestamp(index, timestamp);
-        } else if (value instanceof Date date) {
+        } else if (timestampValue instanceof String string) {
+            ps.setString(index, string);
+        } else if (timestampValue instanceof Boolean bool) {
+            ps.setBoolean(index, bool);
+        } else if (timestampValue instanceof Byte || timestampValue instanceof Short || timestampValue instanceof Integer) {
+            ps.setInt(index, ((Number) timestampValue).intValue());
+        } else if (timestampValue instanceof Long number) {
+            ps.setLong(index, number);
+        } else if (timestampValue instanceof BigInteger number) {
+            ps.setLong(index, number.longValueExact());
+        } else if (timestampValue instanceof Float number) {
+            ps.setFloat(index, number);
+        } else if (timestampValue instanceof Double number) {
+            ps.setDouble(index, number);
+        } else if (timestampValue instanceof BigDecimal number) {
+            ps.setDouble(index, number.doubleValue());
+        } else if (timestampValue instanceof byte[] bytes) {
+            ps.setBytes(index, bytes);
+        } else if (timestampValue instanceof Date date) {
             ps.setDate(index, date);
-        } else if (value instanceof Time time) {
+        } else if (timestampValue instanceof Time time) {
             ps.setTime(index, time);
-        } else if (value instanceof LocalDate date) {
+        } else if (timestampValue instanceof LocalDate date) {
             ps.setDate(index, Date.valueOf(date));
-        } else if (value instanceof LocalTime time) {
+        } else if (timestampValue instanceof LocalTime time) {
             ps.setTime(index, Time.valueOf(time));
-        } else if (value instanceof LocalDateTime dateTime) {
-            ps.setTimestamp(index, Timestamp.valueOf(dateTime));
-        } else if (value instanceof ZonedDateTime dateTime) {
-            ps.setTimestamp(index, Timestamp.from(dateTime.toInstant()));
-        } else if (value instanceof OffsetDateTime dateTime) {
-            ps.setTimestamp(index, Timestamp.from(dateTime.toInstant()));
-        } else if (value instanceof Instant instant) {
-            ps.setTimestamp(index, Timestamp.from(instant));
-        } else if (value instanceof java.util.Date date) {
-            ps.setTimestamp(index, new Timestamp(date.getTime()));
-        } else if (value instanceof UUID uuid) {
+        } else if (timestampValue instanceof UUID uuid) {
             ps.setString(index, uuid.toString());
-        } else if (value instanceof Character character) {
+        } else if (timestampValue instanceof Character character) {
             ps.setString(index, character.toString());
         } else {
             throw new IllegalArgumentException(
                 "Unsupported value type '%s' for parameter %d. Use an IoTDB-compatible value type.".formatted(
-                    value.getClass().getName(),
+                    timestampValue.getClass().getName(),
                     index
                 )
             );

@@ -13,6 +13,8 @@ Run SQL against Apache IoTDB through the official IoTDB JDBC driver. See the [Ap
 
 The default IoTDB JDBC dialect is the tree model. Set `sql_dialect=table` in the URL for table-model statements. The default IoTDB RPC port is `6667`.
 
+Timestamp parameter values are converted to the connected IoTDB server's configured `timestamp_precision` (`ms`, `us`, or `ns`).
+
 Use [Kestra secrets](https://kestra.io/docs/concepts/secret) for credentials and [plugin defaults](https://kestra.io/docs/workflow-components/plugin-defaults) to share connection values across tasks.
 
 The official IoTDB JDBC driver is bundled with the plugin.
@@ -77,7 +79,7 @@ tasks:
 
 ### Batch
 
-`Batch` reads ION-formatted rows from Kestra internal storage and inserts them with a prepared INSERT in JDBC batches. Use the `from` property for the input file, a parameterized INSERT statement, and `columns` ordered like the `?` placeholders. Data is sent in chunks of 1,000 rows by default; set `chunk` to change the batch size. The target table must exist before the task runs.
+`Batch` reads ION-formatted rows from Kestra internal storage and inserts them with a prepared INSERT in JDBC batches. Use the `from` property for the input file, a parameterized INSERT statement, and `columns` ordered like the `?` placeholders. ION timestamp values are converted to the server's configured timestamp precision. Data is sent in chunks of 1,000 rows by default; set `chunk` to change the batch size. The target table must exist before the task runs.
 
 ```yaml
 id: iotdb_batch
