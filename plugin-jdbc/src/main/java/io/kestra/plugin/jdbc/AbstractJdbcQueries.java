@@ -59,11 +59,6 @@ public abstract class AbstractJdbcQueries extends AbstractJdbcBaseQuery implemen
     protected void beforeExecute(RunContext runContext, Connection connection) throws Exception {
     }
 
-    /** Allows drivers that cannot use prepared statements for every query to supply their own statement strategy. */
-    protected Statement createQueryStatement(RunContext runContext, Connection connection, String query) throws Exception {
-        return prepareStatement(runContext, connection, query);
-    }
-
     public MultiQueryOutput run(RunContext runContext) throws Exception {
         Logger logger = runContext.logger();
         AbstractCellConverter cellConverter = getCellConverter(this.zoneId(runContext));
@@ -113,7 +108,7 @@ public abstract class AbstractJdbcQueries extends AbstractJdbcBaseQuery implemen
                 var statementStartedAt = System.nanoTime();
                 var affectedBefore = affectedRows.size();
                 // Create statement, execute
-                try (Statement stmt = createQueryStatement(runContext, this.runningConnection, query)) {
+                try (PreparedStatement stmt = prepareStatement(runContext, this.runningConnection, query)) {
                     this.runningStatement = stmt;
 
                     if (fetchType == FetchType.STORE) {
@@ -121,9 +116,7 @@ public abstract class AbstractJdbcQueries extends AbstractJdbcBaseQuery implemen
                     }
 
                     logger.debug("Starting query: {}", query);
-                    boolean hasResultSet = stmt instanceof PreparedStatement preparedStatement
-                        ? preparedStatement.execute()
-                        : stmt.execute(query);
+                    boolean hasResultSet = executePreparedStatement(stmt, query);
                     if (!useTransactions && supportsTx && !this.runningConnection.getAutoCommit()) {
                         this.runningConnection.commit();
                     }
@@ -202,7 +195,7 @@ public abstract class AbstractJdbcQueries extends AbstractJdbcBaseQuery implemen
     }
 
     private long extractResultsFromResultSet(final Connection connection,
-        final Statement stmt,
+        final PreparedStatement stmt,
         final RunContext runContext,
         final AbstractCellConverter cellConverter,
         long totalSize,

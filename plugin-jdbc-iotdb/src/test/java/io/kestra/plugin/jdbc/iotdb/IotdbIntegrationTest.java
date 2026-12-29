@@ -11,16 +11,12 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
-import java.time.Duration;
 import java.util.Map;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -34,24 +30,15 @@ import static org.hamcrest.Matchers.notNullValue;
 class IotdbIntegrationTest {
     private static final String USERNAME = "root";
     private static final String PASSWORD = "root";
-    private static final int RPC_PORT = 6667;
     private static final String TABLE_DATABASE = "iotdb_it";
     private static final String TREE_DATABASE = "root.iotdb_it_tree";
     private static final String READINGS = "readings";
     private static final String WRITES = "writes";
     private static final String PARAMETERIZED_WRITES = "parameterized_writes";
-    private static final String CONTAINER_MEMORY = "768M";
 
     @Container
     private static final GenericContainer<?> IOTDB =
-        new GenericContainer<>(DockerImageName.parse("apache/iotdb:2.0.12-standalone"))
-            .withExposedPorts(RPC_PORT)
-            .withCommand("bash", "-c", containerStartupCommand())
-            .waitingFor(new WaitAllStrategy()
-                .withStrategy(Wait.forLogMessage(".*Congratulations, IoTDB DataNode is set up successfully.*", 1))
-                .withStrategy(Wait.forListeningPort())
-                .withStartupTimeout(Duration.ofMinutes(5)))
-            .withStartupAttempts(1);
+        IotdbTestContainer.create("apache/iotdb:2.0.12-standalone");
 
     @Inject
     private RunContextFactory runContextFactory;
@@ -201,6 +188,25 @@ class IotdbIntegrationTest {
     }
 
     @Test
+    void shouldExecuteMultipleTreeStatements() throws Exception {
+        var task = Queries.builder()
+            .url(Property.ofValue(treeUrl()))
+            .username(Property.ofValue(USERNAME))
+            .password(Property.ofValue(PASSWORD))
+            .sql(Property.ofValue(
+                "SELECT temperature FROM " + TREE_DATABASE + ".device; "
+                    + "SELECT temperature FROM " + TREE_DATABASE + ".device"
+            ))
+            .fetchType(Property.ofValue(FetchType.FETCH))
+            .build();
+
+        AbstractJdbcQueries.MultiQueryOutput output = task.run(runContextFactory.of());
+
+        assertThat(output.getStatementCount(), is(2L));
+        assertThat(output.getOutputs(), hasSize(2));
+    }
+
+    @Test
     void shouldRunTriggerQuery() throws Exception {
         var trigger = Trigger.builder()
             .id(IdUtils.create())
@@ -243,7 +249,7 @@ class IotdbIntegrationTest {
     }
 
     private static String baseUrl() {
-        return "jdbc:iotdb://" + IOTDB.getHost() + ":" + IOTDB.getMappedPort(RPC_PORT);
+        return IotdbTestContainer.baseUrl(IOTDB);
     }
 
     private static void execute(String url, String... statements) throws Exception {
@@ -255,14 +261,4 @@ class IotdbIntegrationTest {
         }
     }
 
-    // The image pins MEMORY_SIZE and binds RPC to localhost by default; the command rewrites both before start.
-    private static String containerStartupCommand() {
-        return "set -e; "
-            + "set_property() { key=\"$1\"; value=\"$2\"; file=\"$3\"; "
-            + "sed -i \"/^${key}=/d\" \"$file\"; printf '%s=%s\\n' \"$key\" \"$value\" >> \"$file\"; "
-            + "grep -q \"^${key}=${value}$\" \"$file\" || { echo \"failed to set ${key}\" >&2; exit 1; }; }; "
-            + "set_property MEMORY_SIZE " + CONTAINER_MEMORY + " /iotdb/conf/datanode-env.sh; "
-            + "set_property dn_rpc_address 0.0.0.0 /iotdb/conf/iotdb-system.properties; "
-            + "exec /iotdb/sbin/entrypoint.sh all";
-    }
 }

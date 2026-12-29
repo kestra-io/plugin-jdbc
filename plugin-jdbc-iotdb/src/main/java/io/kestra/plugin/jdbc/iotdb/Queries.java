@@ -19,7 +19,6 @@ import lombok.experimental.SuperBuilder;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.ZoneId;
 
 @SuperBuilder
@@ -65,12 +64,9 @@ import java.time.ZoneId;
     }
 )
 public class Queries extends AbstractJdbcQueries implements IotdbConnectionInterface {
-    // IoTDB table-model PreparedStatement.execute() does not expose SELECT results.
     @Override
-    protected Statement createQueryStatement(RunContext runContext, Connection connection, String query) throws Exception {
-        return this.getParameters() == null
-            ? this.createStatement(connection)
-            : super.prepareStatement(runContext, connection, query);
+    protected boolean executePreparedStatement(PreparedStatement statement, String sql) throws SQLException {
+        return IotdbQuerySupport.executePreparedStatement(statement, sql);
     }
 
     // IoTDB does not support the PreparedStatement overload with a result-set type and concurrency.

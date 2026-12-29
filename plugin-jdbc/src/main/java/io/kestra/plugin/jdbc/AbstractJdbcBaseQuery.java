@@ -392,6 +392,14 @@ public abstract class AbstractJdbcBaseQuery extends Task implements JdbcQueryInt
         return conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
     }
 
+    /**
+     * Executes a prepared statement and leaves any result set available from {@link Statement#getResultSet()}.
+     * Drivers that expose query results only through {@link PreparedStatement#executeQuery()} can override this.
+     */
+    protected boolean executePreparedStatement(PreparedStatement statement, String sql) throws SQLException {
+        return statement.execute();
+    }
+
     protected boolean supportsMultiStatements(Connection conn) {
         try {
             String driver = conn.getMetaData().getDriverName().toLowerCase();

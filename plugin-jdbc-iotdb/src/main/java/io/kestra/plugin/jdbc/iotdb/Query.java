@@ -81,6 +81,11 @@ import java.time.ZoneId;
     }
 )
 public class Query extends AbstractJdbcQuery implements IotdbConnectionInterface {
+    @Override
+    protected boolean executePreparedStatement(PreparedStatement statement, String sql) throws SQLException {
+        return IotdbQuerySupport.executePreparedStatement(statement, sql);
+    }
+
     // IoTDB does not support the PreparedStatement overload with a result-set type and concurrency.
     @Override
     protected PreparedStatement createPreparedStatement(Connection conn, String sql) throws SQLException {
