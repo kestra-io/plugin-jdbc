@@ -109,7 +109,7 @@ public class ClickHouseLocalCLI extends Task implements RunnableTask<ScriptOutpu
 		return new CommandsWrapper(runContext)
 			.withWarningOnStdErr(true)
 			.withTaskRunner(this.taskRunner)
-			.withContainerImage(this.containerImage)
+			.withContainerImage(runContext.render(this.containerImage))
 			.withEnv(Optional.ofNullable(env).orElse(new HashMap<>()))
 			.withNamespaceFiles(namespaceFiles)
 			.withInputFiles(inputFiles)

@@ -205,7 +205,7 @@ public class SnowflakeCLI extends Task implements RunnableTask<ScriptOutput>, Na
         return new CommandsWrapper(runContext)
             .withWarningOnStdErr(true)
             .withTaskRunner(this.taskRunner)
-            .withContainerImage(this.containerImage)
+            .withContainerImage(runContext.render(this.containerImage))
             .withEnv(envVarsWithDefaultAuthentication)
             .withNamespaceFiles(namespaceFiles)
             .withInputFiles(inputFiles)
