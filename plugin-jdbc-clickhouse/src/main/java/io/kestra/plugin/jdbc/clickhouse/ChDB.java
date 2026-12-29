@@ -254,7 +254,7 @@ public class ChDB extends Task implements RunnableTask<ChDB.Output>, NamespaceFi
         var scriptOutput = new CommandsWrapper(runContext)
             .withWarningOnStdErr(true)
             .withTaskRunner(this.taskRunner)
-            .withContainerImage(this.containerImage)
+            .withContainerImage(runContext.render(this.containerImage))
             .withEnv(Optional.ofNullable(env).orElse(new HashMap<>()))
             .withNamespaceFiles(namespaceFiles)
             .withInputFiles(inputFiles)
