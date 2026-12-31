@@ -1,6 +1,21 @@
 package io.kestra.plugin.jdbc.mysql;
 
+import java.io.*;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.*;
+import java.util.Arrays;
+import java.util.List;
+
+import org.apache.commons.codec.binary.Hex;
+import org.junit.jupiter.api.Test;
+
 import com.google.common.collect.ImmutableMap;
+
+import io.kestra.core.junit.annotations.KestraTest;
 import io.kestra.core.models.property.Property;
 import io.kestra.core.runners.RunContext;
 import io.kestra.core.serializers.FileSerde;
@@ -8,26 +23,6 @@ import io.kestra.core.tenant.TenantService;
 import io.kestra.core.utils.IdUtils;
 import io.kestra.plugin.jdbc.AbstractJdbcBatch;
 import io.kestra.plugin.jdbc.AbstractRdbmsTest;
-import io.micronaut.context.ApplicationContext;
-import io.kestra.core.junit.annotations.KestraTest;
-import jakarta.inject.Inject;
-import jakarta.validation.constraints.NotNull;
-import lombok.NoArgsConstructor;
-import lombok.experimental.SuperBuilder;
-import org.apache.commons.codec.binary.Hex;
-import org.junit.jupiter.api.Test;
-
-import java.io.*;
-import java.math.BigDecimal;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.SQLSyntaxErrorException;
-import java.sql.SQLTransientException;
-import java.time.*;
-import java.util.Arrays;
-import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -43,29 +38,31 @@ public class BatchTest extends AbstractRdbmsTest {
         OutputStream output = new FileOutputStream(tempFile);
 
         for (int i = 1; i < 6; i++) {
-            FileSerde.write(output, Arrays.asList(
-                i,
-                true,
-                "four",
-                "Here is a varchar",
-                "Here is a text column data",
-                null,
-                -9223372036854775808L,
-                1844674407370955161L,
-                new byte[]{0b000101},
-                9223372036854776000F,
-                9223372036854776000D,
-                2147483645.1234D,
-                new BigDecimal("5.36"),
-                new BigDecimal("999.99"),
-                LocalDate.parse("2030-12-25"),
-                "2050-12-31 22:59:57.150150",
-                LocalTime.parse("04:05:30"),
-                "2004-10-19T10:23:54.999999",
-                "2025",
-                "{\"color\": \"red\", \"value\": \"#f00\"}",
-                Hex.decodeHex("DEADBEEF".toCharArray())
-            ));
+            FileSerde.write(
+                output, Arrays.asList(
+                    i,
+                    true,
+                    "four",
+                    "Here is a varchar",
+                    "Here is a text column data",
+                    null,
+                    -9223372036854775808L,
+                    1844674407370955161L,
+                    new byte[] { 0b000101 },
+                    9223372036854776000F,
+                    9223372036854776000D,
+                    2147483645.1234D,
+                    new BigDecimal("5.36"),
+                    new BigDecimal("999.99"),
+                    LocalDate.parse("2030-12-25"),
+                    "2050-12-31 22:59:57.150150",
+                    LocalTime.parse("04:05:30"),
+                    "2004-10-19T10:23:54.999999",
+                    "2025",
+                    "{\"color\": \"red\", \"value\": \"#f00\"}",
+                    Hex.decodeHex("DEADBEEF".toCharArray())
+                )
+            );
         }
 
         URI uri = storageInterface.put(TenantService.MAIN_TENANT, null, URI.create("/" + IdUtils.create() + ".ion"), new FileInputStream(tempFile));
@@ -76,53 +73,54 @@ public class BatchTest extends AbstractRdbmsTest {
             .password(Property.ofValue(getPassword()))
             .from(Property.ofValue(uri.toString()))
             .chunk(Property.ofValue(1))
-            .sql(Property.ofValue("""
-                 INSERT INTO mysql_types (
-                    concert_id,
-                    available,
-                    a,
-                    b,
-                    c,
-                    d,
-                    play_time,
-                    library_record,
-                    bitn_test,
-                    floatn_test,
-                    double_test,
-                    doublen_test,
-                    numeric_test,
-                    salary_decimal,
-                    date_type,
-                    datetime_type,
-                    time_type,
-                    timestamp_type,
-                    year_type,
-                    json_type,
-                    blob_type
-                ) VALUES (
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?,
-                    ?
-                );
-                 """)
+            .sql(
+                Property.ofValue("""
+                     INSERT INTO mysql_types (
+                        concert_id,
+                        available,
+                        a,
+                        b,
+                        c,
+                        d,
+                        play_time,
+                        library_record,
+                        bitn_test,
+                        floatn_test,
+                        double_test,
+                        doublen_test,
+                        numeric_test,
+                        salary_decimal,
+                        date_type,
+                        datetime_type,
+                        time_type,
+                        timestamp_type,
+                        year_type,
+                        json_type,
+                        blob_type
+                    ) VALUES (
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?,
+                        ?
+                    );
+                     """)
             )
             .build();
 
@@ -139,11 +137,12 @@ public class BatchTest extends AbstractRdbmsTest {
         OutputStream output = new FileOutputStream(tempFile);
 
         for (int i = 1; i < 6; i++) {
-            FileSerde.write(output, ImmutableMap.builder()
-                .put("id", i)
-                .put("name", "kestra")
-                .put("address", "here")
-                .build()
+            FileSerde.write(
+                output, ImmutableMap.builder()
+                    .put("id", i)
+                    .put("name", "kestra")
+                    .put("address", "here")
+                    .build()
             );
         }
 
@@ -170,11 +169,12 @@ public class BatchTest extends AbstractRdbmsTest {
         OutputStream output = new FileOutputStream(tempFile);
 
         for (int i = 1; i < 6; i++) {
-            FileSerde.write(output, ImmutableMap.builder()
-                .put("id", i)
-                .put("name", "kestra")
-                .put("address", "here")
-                .build()
+            FileSerde.write(
+                output, ImmutableMap.builder()
+                    .put("id", i)
+                    .put("name", "kestra")
+                    .put("address", "here")
+                    .build()
             );
         }
 
@@ -202,29 +202,31 @@ public class BatchTest extends AbstractRdbmsTest {
         OutputStream output = new FileOutputStream(tempFile);
 
         for (int i = 1; i < 6; i++) {
-            FileSerde.write(output, Arrays.asList(
-                i,
-                true,
-                "four",
-                "Here is a varchar",
-                "Here is a text column data",
-                null,
-                -9223372036854775808L,
-                1844674407370955161L,
-                new byte[]{0b000101},
-                9223372036854776000F,
-                9223372036854776000D,
-                2147483645.1234D,
-                new BigDecimal("5.36"),
-                new BigDecimal("999.99"),
-                LocalDate.parse("2030-12-25"),
-                "2050-12-31 22:59:57.150150",
-                LocalTime.parse("04:05:30"),
-                "2004-10-19T10:23:54.999999",
-                "2025",
-                "{\"color\": \"red\", \"value\": \"#f00\"}",
-                Hex.decodeHex("DEADBEEF".toCharArray())
-            ));
+            FileSerde.write(
+                output, Arrays.asList(
+                    i,
+                    true,
+                    "four",
+                    "Here is a varchar",
+                    "Here is a text column data",
+                    null,
+                    -9223372036854775808L,
+                    1844674407370955161L,
+                    new byte[] { 0b000101 },
+                    9223372036854776000F,
+                    9223372036854776000D,
+                    2147483645.1234D,
+                    new BigDecimal("5.36"),
+                    new BigDecimal("999.99"),
+                    LocalDate.parse("2030-12-25"),
+                    "2050-12-31 22:59:57.150150",
+                    LocalTime.parse("04:05:30"),
+                    "2004-10-19T10:23:54.999999",
+                    "2025",
+                    "{\"color\": \"red\", \"value\": \"#f00\"}",
+                    Hex.decodeHex("DEADBEEF".toCharArray())
+                )
+            );
         }
 
         URI uri = storageInterface.put(TenantService.MAIN_TENANT, null, URI.create("/" + IdUtils.create() + ".ion"), new FileInputStream(tempFile));
@@ -250,9 +252,11 @@ public class BatchTest extends AbstractRdbmsTest {
         OutputStream output = new FileOutputStream(tempFile);
 
         for (int i = 1; i < 6; i++) {
-            FileSerde.write(output, List.of(
-	            "Mario"
-            ));
+            FileSerde.write(
+                output, List.of(
+                    "Mario"
+                )
+            );
         }
 
         URI uri = storageInterface.put(TenantService.MAIN_TENANT, null, URI.create("/" + IdUtils.create() + ".ion"), new FileInputStream(tempFile));
@@ -334,7 +338,8 @@ public class BatchTest extends AbstractRdbmsTest {
             .localBufferMaxBytes(Property.ofValue(1L))
             .build();
 
-        assertThrows(IllegalArgumentException.class, () -> task.run(runContext)
+        assertThrows(
+            IllegalArgumentException.class, () -> task.run(runContext)
         );
     }
 
@@ -381,7 +386,7 @@ public class BatchTest extends AbstractRdbmsTest {
             .url(Property.ofValue(getUrl()))
             .username(Property.ofValue(getUsername()))
             .password(Property.ofValue(getPassword()))
-            .from(Property.ofValue("kestra://non-existent-file.ion"))
+            .from(Property.ofValue("kestra:///%s.ion".formatted(IdUtils.create())))
             .sql(Property.ofValue("insert into namedInsert(id) values(?)"))
             .inputHandling(Property.ofValue(AbstractJdbcBatch.InputHandling.STREAM))
             .retryScope(Property.ofValue(AbstractJdbcBatch.RetryScope.INPUT))
