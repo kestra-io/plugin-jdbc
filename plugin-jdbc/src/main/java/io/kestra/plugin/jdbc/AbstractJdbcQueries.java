@@ -116,7 +116,7 @@ public abstract class AbstractJdbcQueries extends AbstractJdbcBaseQuery implemen
                     }
 
                     logger.debug("Starting query: {}", query);
-                    boolean hasResultSet = stmt.execute();
+                    boolean hasResultSet = executePreparedStatement(stmt, query);
                     if (!useTransactions && supportsTx && !this.runningConnection.getAutoCommit()) {
                         this.runningConnection.commit();
                     }

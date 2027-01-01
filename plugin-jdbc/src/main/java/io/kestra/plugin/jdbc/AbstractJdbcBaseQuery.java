@@ -359,7 +359,7 @@ public abstract class AbstractJdbcBaseQuery extends Task implements JdbcQueryInt
             if (!rParameters.containsKey(name)) {
                 undeclared.add(name);
             }
-            stmt.setObject(i + 1, rParameters.get(name));
+            stmt.setObject(i + 1, adaptParameterValue(runContext, conn, rParameters.get(name)));
         }
 
         if (!undeclared.isEmpty()) {
@@ -367,6 +367,14 @@ public abstract class AbstractJdbcBaseQuery extends Task implements JdbcQueryInt
         }
 
         return stmt;
+    }
+
+    /**
+     * Allows a driver to adapt a rendered parameter value before it is bound to the prepared statement.
+     */
+    protected Object adaptParameterValue(RunContext runContext, Connection connection, Object value)
+        throws SQLException, IllegalVariableEvaluationException {
+        return value;
     }
 
     /**
@@ -390,6 +398,14 @@ public abstract class AbstractJdbcBaseQuery extends Task implements JdbcQueryInt
 
     protected PreparedStatement createPreparedStatement(final Connection conn, final String sql) throws SQLException {
         return conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY);
+    }
+
+    /**
+     * Executes a prepared statement and leaves any result set available from {@link Statement#getResultSet()}.
+     * Drivers that expose query results only through {@link PreparedStatement#executeQuery()} can override this.
+     */
+    protected boolean executePreparedStatement(PreparedStatement statement, String sql) throws SQLException {
+        return statement.execute();
     }
 
     protected boolean supportsMultiStatements(Connection conn) {

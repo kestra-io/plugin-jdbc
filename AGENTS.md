@@ -15,7 +15,7 @@
 
 ### Architecture
 
-This is a **multi-module** plugin with 24 submodules:
+This is a **multi-module** plugin with 25 submodules:
 
 - `plugin-jdbc`
 - `plugin-jdbc-access`
@@ -28,6 +28,7 @@ This is a **multi-module** plugin with 24 submodules:
 - `plugin-jdbc-druid`
 - `plugin-jdbc-duckdb`
 - `plugin-jdbc-hana`
+- `plugin-jdbc-iotdb`
 - `plugin-jdbc-mariadb`
 - `plugin-jdbc-mysql`
 - `plugin-jdbc-openedge`
@@ -132,6 +133,12 @@ Infrastructure dependencies (Docker Compose services):
 - `io.kestra.plugin.jdbc.hana.Queries`
 - `io.kestra.plugin.jdbc.hana.Query`
 - `io.kestra.plugin.jdbc.hana.Trigger`
+**plugin-jdbc-iotdb:**
+
+- `io.kestra.plugin.jdbc.iotdb.Batch`
+- `io.kestra.plugin.jdbc.iotdb.Queries`
+- `io.kestra.plugin.jdbc.iotdb.Query`
+- `io.kestra.plugin.jdbc.iotdb.Trigger`
 **plugin-jdbc-mariadb:**
 
 - `io.kestra.plugin.jdbc.mariadb.Queries`

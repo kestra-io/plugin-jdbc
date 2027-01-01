@@ -192,6 +192,14 @@ public abstract class AbstractJdbcBatch extends Task implements RunnableTask<Abs
         return failure;
     }
 
+    /**
+     * Normalizes the update counts returned by {@link PreparedStatement#executeBatch()}.
+     * Drivers that return status codes instead of per-statement update counts can override this method.
+     */
+    protected int[] normalizeBatchCounts(int[] counts) {
+        return counts;
+    }
+
     @Override
     public Output run(RunContext runContext) throws Exception {
         Logger logger = runContext.logger();
@@ -716,7 +724,7 @@ public abstract class AbstractJdbcBatch extends Task implements RunnableTask<Abs
                 addBatch(ps, meta, row, config.columns(), cellConverter, connection);
             }
 
-            int[] updated = ps.executeBatch();
+            int[] updated = normalizeBatchCounts(ps.executeBatch());
             if (supportsTx)
                 connection.commit();
             ps.clearBatch();

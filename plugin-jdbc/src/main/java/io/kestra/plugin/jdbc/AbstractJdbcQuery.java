@@ -100,7 +100,7 @@ public abstract class AbstractJdbcQuery extends AbstractJdbcBaseQuery implements
                         if (this.getParameters() == null) { // Null check for DuckDB which always use PreparedStatement
                             yield preparedStatement.execute(rSql);
                         }
-                        yield preparedStatement.execute();
+                        yield executePreparedStatement(preparedStatement, rSql);
                     }
                     case Statement statement -> statement.execute(rSql);
                 };

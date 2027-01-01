@@ -42,6 +42,11 @@
     "Queries",
     "Query"
   ],
+  "iotdb": [
+    "Batch",
+    "Queries",
+    "Query"
+  ],
   "mariadb": [
     "Queries",
     "Query"
